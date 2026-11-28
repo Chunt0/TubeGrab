@@ -2,6 +2,7 @@
 
 import math
 import re
+import sys
 
 from flask import Blueprint, jsonify, request
 
@@ -91,6 +92,9 @@ def api_playerlog():
     media errors), printed to the server log: phones have no console to read."""
     data = request.get_json(force=True, silent=True) or {}   # sent with sendBeacon (text/plain)
     clean = lambda v: re.sub(r"[\x00-\x1f\x7f]+", " ", str(v or ""))[:300]   # noqa: E731
-    print(f"[player] {_device(request.headers.get('User-Agent', ''))}: {clean(data.get('event'))} "
-          f"{clean(data.get('detail'))}".rstrip(), flush=True)
+    line = f"[player] {_device(request.headers.get('User-Agent', ''))}: {clean(data.get('event'))} {clean(data.get('detail'))}"
+    # one write: print() writes the text and the newline separately, so two reports
+    # arriving together (gunicorn threads) ran into one line
+    sys.stdout.write(line.rstrip() + "\n")
+    sys.stdout.flush()
     return "", 204

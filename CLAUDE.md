@@ -57,7 +57,11 @@ cd web && bun run typecheck
 - Commit and deploy only when asked. Commit messages say why, not just what.
 - On the NAS: `/usr/local/bin/docker`, the container is named `tubegrab`, the
   library is at `/volume1/chunt/media/YouTube`. Check after a deploy with
-  `docker logs --since 2m tubegrab`.
+  `ssh root@192.168.254.10 '/usr/local/bin/docker logs --since 2m tubegrab'`.
+  Docker needs root there: as the normal user it only prints "permission
+  denied", which a `grep` for errors hides.
+- Phones report lock-screen track changes and refused plays to the log as
+  `[player] …` lines (`POST /api/playerlog`).
 
 ## Behaviour to keep
 

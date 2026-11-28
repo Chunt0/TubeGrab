@@ -599,3 +599,21 @@ def test_player_reports_go_to_the_log_on_one_line(client, capsys):
                     headers={"User-Agent": ua, "Content-Type": "text/plain"})
     assert r.status_code == 204
     assert capsys.readouterr().out == "[player] Android Chrome/131: play refused NotAllowedError: fake line\n"
+
+
+def test_a_player_report_is_written_in_one_piece(client, monkeypatch):
+    """Two reports at once (gunicorn threads) must not run into one line."""
+    import io
+    import sys
+
+    class Writes(io.StringIO):
+        calls: list = []
+
+        def write(self, s):
+            self.calls.append(s)
+            return super().write(s)
+
+    out = Writes()
+    monkeypatch.setattr(sys, "stdout", out)
+    client.post("/api/playerlog", json={"event": "ended (locked)", "detail": "next in memory"})
+    assert [c for c in out.calls if c] == ["[player] ? ?: ended (locked) next in memory\n"]
