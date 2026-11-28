@@ -197,6 +197,8 @@ export const api = {
   progress: (name: string, body: { pos?: number; watched?: boolean }) => req("/api/progress", post({ name, ...body })),
   /** fire-and-forget that survives closing the tab */
   played: (name: string) => req<{ plays: number }>("/api/played", post({ name })),
+  /** a line for the server log (phones have no console): track changes while locked, refused plays */
+  playerLog: (event: string, detail = "") => { navigator.sendBeacon?.("/api/playerlog", JSON.stringify({ event, detail })); },
   progressBeacon: (name: string, pos: number) =>
     navigator.sendBeacon?.("/api/progress", JSON.stringify({ name, pos })) || void api.progress(name, { pos }).catch(() => {}),
   lyrics: (name: string) => req<{ synced: Segment[] | null; plain: string | null }>(`/api/lyrics/${encPath(name)}`),

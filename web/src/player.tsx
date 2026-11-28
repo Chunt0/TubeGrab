@@ -103,6 +103,30 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     writeNow({ name: f.name, list: live.current.list, pos: Math.floor(el.currentTime) });
   }, [el]);
 
+  // The next song, downloaded before this one ends. With the screen locked, Android
+  // slows a page down as soon as nothing plays, so a next song that still has to
+  // load from the server can stall in that gap; one already in memory starts at once.
+  const pre = useRef<{ name: string; url: string } | null>(null);
+  const preLoading = useRef<string | null>(null);
+  const preFailed = useRef<string | null>(null);   // don't retry it on every timeupdate
+  const playingBlob = useRef<string | null>(null);
+  const prefetchNext = useCallback(() => {
+    const n = live.current.queue?.next[0];
+    if (!n || n.kind !== "audio" || n.size > 60e6 || [pre.current?.name, preLoading.current, preFailed.current].includes(n.name)) return;
+    preLoading.current = n.name;
+    fetch(mediaUrl(n.name))
+      .then((r) => (r.ok ? r.blob() : Promise.reject(new Error(`HTTP ${r.status}`))))
+      .then((b) => {
+        if (preLoading.current !== n.name) return;
+        if (pre.current) URL.revokeObjectURL(pre.current.url);
+        pre.current = { name: n.name, url: URL.createObjectURL(b) };
+      })
+      .catch(() => { preFailed.current = n.name; /* it loads from the server when its turn comes */ })
+      .finally(() => { if (preLoading.current === n.name) preLoading.current = null; });
+  }, []);
+  // a track change with the screen locked, until it plays (reported to the server log)
+  const lockedSwitch = useRef<{ name: string; t: number; memory: boolean } | null>(null);
+
   // what played before, for "previous" outside albums/playlists
   const hist = useRef<string[]>([]);
   const goingBack = useRef(false);
@@ -140,7 +164,15 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     if (cur && !back) hist.current = [...hist.current.slice(-49), cur.name];
     setFile(f);
     marked.current = null;
-    el.src = mediaUrl(f.name);
+    const ready = pre.current?.name === f.name ? pre.current.url : null;
+    if (pre.current && !ready) URL.revokeObjectURL(pre.current.url);   // skipped to something else
+    pre.current = null;
+    preLoading.current = null;
+    el.src = ready ?? mediaUrl(f.name);
+    if (playingBlob.current) URL.revokeObjectURL(playingBlob.current);
+    playingBlob.current = ready;
+    const hidden = document.visibilityState === "hidden";
+    lockedSwitch.current = hidden ? { name: f.name, t: performance.now(), memory: !!ready } : null;
     // speed is for lectures & long listens; songs stay at 1×
     el.playbackRate = el.defaultPlaybackRate = f.section === "Music" ? 1 : live.current.speed;
     // resume where you stopped (unless finished, or nearly at the very start/end)
@@ -154,7 +186,9 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     el.poster = thumbUrl(f.name, f.art, true);
     // PiP needs a video track; keep audio out of it
     el.disablePictureInPicture = f.kind === "audio";
-    if (play) el.play().catch(() => { /* autoplay blocked: user presses play */ });
+    if (play) el.play().catch((e: Error) => {   // autoplay blocked: user presses play
+      if (hidden) api.playerLog("play refused (locked)", `${e.name}: ${e.message} · ${f.name}`);
+    });
     if ("mediaSession" in navigator) {
       navigator.mediaSession.metadata = new MediaMetadata({
         title: f.title,
@@ -172,6 +206,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     el.removeAttribute("src");
     el.removeAttribute("poster");
     el.load();
+    for (const u of [playingBlob.current, pre.current?.url]) if (u) URL.revokeObjectURL(u);
+    playingBlob.current = pre.current = null;
     parking.current?.appendChild(el);
     setFile(null);
     changeMode("idle");
@@ -246,6 +282,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         api.played(f.name).catch(() => {});
       }
       if (Date.now() - lastNow.current > 5_000) saveNow();
+      if (f.kind === "audio" && el.duration - el.currentTime < 90) prefetchNext();
       if (!resumable(f)) return;
       if (el.duration && el.currentTime / el.duration >= 0.92 && marked.current !== f.name && !live.current.progress[f.name]?.watched) {
         marked.current = f.name;
@@ -264,7 +301,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       document.removeEventListener("visibilitychange", onHide);
       removeEventListener("pagehide", onHide);
     };
-  }, [el, saveProgress, saveNow, setWatched]);
+  }, [el, saveProgress, saveNow, setWatched, prefetchNext]);
 
   // after a reload: bring back what was playing, paused, in the mini player
   // (on a Watch page, that page opens its file, and takes the position if it's the same one)
@@ -290,12 +327,30 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     };
     const onEnded = () => {
       writeNow(null);   // finished; the next one (if any) saves itself
+      if (document.visibilityState === "hidden") {
+        const n = live.current.queue?.next[0];
+        api.playerLog("ended (locked)", n ? `next ${pre.current?.name === n.name ? "in memory" : "not loaded yet"} · ${n.name}`
+          : live.current.queue ? "nothing next" : "queue not loaded");
+      }
       if (live.current.autoplay) next();
     };
     el.addEventListener("enterpictureinpicture", onEnter);
     el.addEventListener("leavepictureinpicture", onLeave);
+    const onPlaying = () => {
+      const s = lockedSwitch.current;
+      lockedSwitch.current = null;
+      if (s) api.playerLog("playing (locked)", `after ${Math.round(performance.now() - s.t)} ms, ${s.memory ? "from memory" : "from the server"} · ${s.name}`);
+    };
+    const onError = () => {
+      const s = lockedSwitch.current;
+      if (s || document.visibilityState === "hidden") api.playerLog("media error", `code ${el.error?.code} ${el.error?.message ?? ""} · ${live.current.file?.name}`);
+    };
     el.addEventListener("ended", onEnded);
+    el.addEventListener("playing", onPlaying);
+    el.addEventListener("error", onError);
     return () => {
+      el.removeEventListener("playing", onPlaying);
+      el.removeEventListener("error", onError);
       el.removeEventListener("enterpictureinpicture", onEnter);
       el.removeEventListener("leavepictureinpicture", onLeave);
       el.removeEventListener("ended", onEnded);

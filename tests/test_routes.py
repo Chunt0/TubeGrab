@@ -591,3 +591,11 @@ def test_genres_wait_when_musicbrainz_is_unreachable(client, monkeypatch):
     patch(monkeypatch, "_http_json", FakeMusicBrainz())
     genres.backfill_genres()
     assert json.loads(config.FOLDERS_FILE.read_text())["Music/Primus/Frizzle Fry (1990)"]["genres"] == []   # asked: none
+
+
+def test_player_reports_go_to_the_log_on_one_line(client, capsys):
+    ua = "Mozilla/5.0 (Linux; Android 15; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36"
+    r = client.post("/api/playerlog", data='{"event": "play refused", "detail": "NotAllowedError:\\nfake line"}',
+                    headers={"User-Agent": ua, "Content-Type": "text/plain"})
+    assert r.status_code == 204
+    assert capsys.readouterr().out == "[player] Android Chrome/131: play refused NotAllowedError: fake line\n"

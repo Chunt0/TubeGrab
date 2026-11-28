@@ -1,6 +1,7 @@
-"""Resume positions, watched flags and plays."""
+"""Resume positions, watched flags and plays; the player's reports from phones."""
 
 import math
+import re
 
 from flask import Blueprint, jsonify, request
 
@@ -75,3 +76,21 @@ def api_played():
         _write_json(PLAYS_FILE, plays)
     _db().execute("INSERT OR REPLACE INTO plays VALUES(?,?,?)", (ref, entry["n"], entry["last"]))
     return jsonify(plays=entry["n"])
+
+
+def _device(ua: str) -> str:
+    """"Android Chrome/131", "iPhone Safari"…: enough to tell phones apart in the log."""
+    os_ = next((n for n in ("Android", "iPhone", "iPad", "Mac", "Windows", "Linux") if n in ua), "?")
+    m = re.search(r"(Chrome|Firefox|Version)/(\d+)", ua)
+    return f"{os_} {'Safari' if m and m[1] == 'Version' else m[1] if m else '?'}{f'/{m[2]}' if m else ''}"
+
+
+@bp.post("/api/playerlog")
+def api_playerlog():
+    """One line from the player (track changes with the screen locked, refused plays,
+    media errors), printed to the server log: phones have no console to read."""
+    data = request.get_json(force=True, silent=True) or {}   # sent with sendBeacon (text/plain)
+    clean = lambda v: re.sub(r"[\x00-\x1f\x7f]+", " ", str(v or ""))[:300]   # noqa: E731
+    print(f"[player] {_device(request.headers.get('User-Agent', ''))}: {clean(data.get('event'))} "
+          f"{clean(data.get('detail'))}".rstrip(), flush=True)
+    return "", 204
