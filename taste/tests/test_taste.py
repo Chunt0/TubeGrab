@@ -345,3 +345,18 @@ def test_only_audio_is_listened_to(monkeypatch):
     assert tubegrab.plays() == {"s1:audio": 3}
     tubegrab.newest()
     assert asked and all("section=Music&kind=audio" in p for p in asked)
+
+
+def test_without_a_gpu_the_models_get_the_cores_and_32_bit_floats(monkeypatch):
+    # Without a GPU, MERT ran in 16-bit floats (emulated on the CPU: 49 s a song
+    # against 7.5 s in 32-bit) on 4 threads, with the workers holding nearly every core.
+    import torch
+    from taste import config
+    from taste.embed import precision
+    monkeypatch.delenv("TASTE_WORKERS", raising=False)
+    monkeypatch.setattr(config, "CPUS", 20)
+    assert precision(True) == torch.float16 and precision(False) == torch.float32
+    assert (config.workers(True), config.torch_threads(True)) == (18, 4)        # the GPU path as it was
+    assert config.workers(False) == 5 and config.torch_threads(False) == 15   # CPU: the models get most cores
+    monkeypatch.setattr(config, "CPUS", 4)
+    assert config.workers(False) + config.torch_threads(False) <= 6 and config.torch_threads(False) >= 4

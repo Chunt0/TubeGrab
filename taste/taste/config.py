@@ -19,7 +19,21 @@ MERT_REVISION = "5240c2708a5acaee1007f43fb9735c7dcd0b78c9"   # remote code read 
 
 WINDOW_S = 10                 # each song is heard as a few 10 s windows spread over it
 MAX_DECODE_S = 20 * 60        # long mixes: only the first 20 minutes
-WORKERS = int(os.environ.get("TASTE_WORKERS", max(1, min(20, len(os.sched_getaffinity(0)) - 2))))
+CPUS = len(os.sched_getaffinity(0))
+
+
+def workers(gpu: bool) -> int:
+    """Processes for decoding, Essentia and the measurements. With a GPU they can have
+    nearly every core; without one, CLAP and MERT run on the CPU and need most of them."""
+    if os.environ.get("TASTE_WORKERS"):
+        return int(os.environ["TASTE_WORKERS"])
+    return max(1, min(20, CPUS - 2)) if gpu else max(2, CPUS // 4)
+
+
+def torch_threads(gpu: bool) -> int:
+    """CPU threads for the models: a few with a GPU (more would only spin against the
+    workers), the cores the workers leave free without one."""
+    return 4 if gpu else max(4, CPUS - workers(False))
 
 # The blocks kept for every song, and how much each counts in "sounds like". Two
 # profiles, mixed by the `sound` dial (0..1, default SOUND): STYLE leans on what the

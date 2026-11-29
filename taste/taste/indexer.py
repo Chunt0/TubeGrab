@@ -8,8 +8,8 @@ from concurrent.futures.process import BrokenProcessPool
 from typing import Callable
 
 from . import tubegrab
-from .config import WORKERS
-from .embed import Embedder
+from .config import workers as worker_count
+from .embed import GPU, Embedder
 from .store import Store
 
 # which stage of analyze() makes which stored spaces
@@ -77,7 +77,7 @@ def sync(store: Store, embedder: Embedder, files: list[dict] | None = None, part
     if not todo:
         return {"indexed": 0, "failed": 0, "forgot": len(gone), "songs": len(files)}
 
-    log(f"index: {len(todo)} songs to do, {WORKERS} workers")
+    log(f"index: {len(todo)} songs to do, {worker_count(GPU)} workers on the {'GPU' if GPU else 'CPU'}")
     t0, done, failed, batch = time.time(), 0, 0, []
     said = t0
     tasks = [(f["ref"], f["name"], tubegrab.media_url(f["name"]), f.get("_stages") or tuple(STAGE_SPACES))
@@ -99,7 +99,7 @@ def sync(store: Store, embedder: Embedder, files: list[dict] | None = None, part
         on_batch(done)
 
     ctx = mp.get_context("spawn")
-    workers = min(WORKERS, len(tasks))
+    workers = min(worker_count(GPU), len(tasks))
     pending: set = set()
     queue = iter(tasks)
     broken = False

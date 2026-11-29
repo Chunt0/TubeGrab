@@ -98,3 +98,9 @@ Data: `~/.local/share/tubegrab-taste/taste.db` (`TASTE_DATA` moves it). A full
 index of ~10,000 songs takes about 1.5 hours on 18 workers; the CPU side
 (download, decode, EffNet, tempo, key, measurements) is the limit. Workers use one thread each: more
 threads per worker only fight over the cores.
+
+Without a GPU it runs on the CPU by itself: MERT in 32-bit floats (16-bit is emulated on
+CPUs without native support, 7× slower), the models on most of the cores and a quarter
+left for the workers. About 7 s a song (500 an hour) on agent-sandbox's 20 cores, so a
+full index takes about a day. Its vectors match the GPU's (cosine 1.0000), so songs
+indexed either way share the space and nothing is redone.
