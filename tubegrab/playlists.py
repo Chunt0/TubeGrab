@@ -32,7 +32,9 @@ def _tile(f: dict) -> dict:
     return {"name": f["name"], "tv": f["tv"], "color": f["color"], "kind": f["kind"]}
 
 
-def _pl_out(pid: str, p: dict, idx: dict, full: bool = False) -> dict:
+def _pl_out(pid: str, p: dict, idx: dict, full: bool = False, notes: bool = False) -> dict:
+    """The list's entry; `notes`: with the notes (any answer about one playlist);
+    `full`: also every file."""
     names = [r for r in (_pl_resolve(ref, idx) for ref in p.get("items", [])) if r]
     rows = _rows_by_names(_db(), names)
     files = [rows[n] for n in names if n in rows]
@@ -55,9 +57,18 @@ def _pl_out(pid: str, p: dict, idx: dict, full: bool = False) -> dict:
         "cover_upload": cover.get("upload"),   # version string → /playlist-cover/<id>?v=
         "mosaic": mosaic,
     }
+    if full or notes:
+        out["notes"] = p.get("notes") or ""
+        out["song_notes"] = _pl_song_notes_out(p, idx)
     if full:
         out["files"] = files
     return out
+
+
+def _pl_song_notes_out(p: dict, idx: dict) -> dict:
+    """{name: note} for the songs still in the playlist."""
+    notes, items = p.get("song_notes") or {}, set(p.get("items", []))
+    return {n: notes[r] for r in notes if r in items and (n := _pl_resolve(r, idx))}
 
 
 def _playlists_out() -> list[dict]:
@@ -97,8 +108,13 @@ def _pl_refs(names) -> list[str] | None:
     return refs
 
 
+NOTES_MAX, SONG_NOTE_MAX = 20000, 4000
+
+
 def _pl_text(data: dict, p: dict) -> str | None:
-    """Apply title/description; returns an error message or None."""
+    """Apply title, description, notes (longer: about the playlist) and
+    song_notes ({name: note}, merged; an empty note removes it). Returns an
+    error message or None."""
     if "title" in data:
         title = re.sub(r"\s+", " ", str(data.get("title") or "")).strip()
         if not title:
@@ -106,4 +122,22 @@ def _pl_text(data: dict, p: dict) -> str | None:
         p["title"] = title[:120]
     if "description" in data:
         p["description"] = str(data.get("description") or "").strip()[:1000]
+    if "notes" in data:
+        p["notes"] = str(data.get("notes") or "").strip()[:NOTES_MAX]
+    if "song_notes" in data:
+        given = data["song_notes"]
+        if not isinstance(given, dict) or not all(isinstance(v, str) for v in given.values()):
+            return "song_notes takes {name: text}."
+        notes, by_path = dict(p.get("song_notes") or {}), _ids_by_path()
+        for name, text in given.items():
+            path = _safe_path(name)
+            if path is None:
+                return "Some items weren't found."
+            ref = _pl_ref(path, by_path)
+            text = text.strip()[:SONG_NOTE_MAX]
+            if text:
+                notes[ref] = text
+            else:
+                notes.pop(ref, None)
+        p["song_notes"] = notes
     return None

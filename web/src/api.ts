@@ -108,7 +108,7 @@ export interface Page { total: number; files: LibraryFile[] }
 export interface WatchData {
   file: LibraryFile;
   collection: Collection | null;
-  playlist: { id: string; title: string; position: number; total: number } | null;
+  playlist: { id: string; title: string; position: number; total: number; notes: string; song_note: string } | null;
   prev: LibraryFile | null;
   /** what plays next, in order */
   next: LibraryFile[];
@@ -136,6 +136,10 @@ export interface Playlist {
   mosaic: Tile[];
   /** only from /api/playlists/<id> */
   files?: LibraryFile[];
+  /** longer notes about the playlist (often written by the agent that made it) */
+  notes?: string;
+  /** a note per song: name → text */
+  song_notes?: Record<string, string>;
 }
 
 /** Hearted (or disliked) artists (names), albums (collection keys) and songs (songRef). */
@@ -146,7 +150,7 @@ export type Mark = "fav" | "dislike";
 /** How favorites (and playlists) refer to a file: survives renames and re-filing. */
 export const songRef = (f: Pick<LibraryFile, "id" | "kind" | "name">) => (f.id ? `${f.id}:${f.kind}` : `path:${f.name}`);
 
-export type PlaylistPatch = Partial<{ title: string; description: string; items: string[]; cover_item: string | null }>;
+export type PlaylistPatch = Partial<{ title: string; description: string; notes: string; items: string[]; cover_item: string | null }>;
 
 export class HttpError extends Error {
   constructor(message: string, public status: number) { super(message); }

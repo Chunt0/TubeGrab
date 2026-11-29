@@ -179,6 +179,42 @@ def test_playlist_follows_a_moved_song(client):
     assert client.get(f"/api/playlists/{p['id']}").get_json()["playlist"]["items"] == ["Videos/Uni/Lecture.m4a"]
 
 
+
+def test_playlist_notes_and_song_notes(client):
+    for i in (1, 2):
+        add_file(f"Music/Primus/Singles/Song {i}.m4a", f"song{i:07d}", title=f"Song {i}")
+    reindex()
+    a, b = "Music/Primus/Singles/Song 1.m4a", "Music/Primus/Singles/Song 2.m4a"
+    p = client.post("/api/playlists", json={"title": "Funk", "items": [a, b], "notes": "About it",
+                                            "song_notes": {a: "Taste 87"}}).get_json()["playlist"]
+    pid = p["id"]
+    full = client.get(f"/api/playlists/{pid}").get_json()["playlist"]
+    assert full["notes"] == "About it" and full["song_notes"] == {a: "Taste 87"}
+    w = client.get(f"/api/watch/{a}?list={pid}").get_json()["playlist"]
+    assert (w["notes"], w["song_note"]) == ("About it", "Taste 87")
+    assert client.get(f"/api/watch/{b}?list={pid}").get_json()["playlist"]["song_note"] == ""
+    # merged: one added, one removed with an empty note
+    r = client.patch(f"/api/playlists/{pid}", json={"song_notes": {b: "Second", a: ""}}).get_json()["playlist"]
+    assert r["notes"] == "About it" and r["song_notes"] == {b: "Second"}   # the page keeps showing them
+    assert client.get(f"/api/playlists/{pid}").get_json()["playlist"]["song_notes"] == {b: "Second"}
+    # a song taken out of the playlist takes its note with it, even when it comes back
+    client.patch(f"/api/playlists/{pid}", json={"items": [a]})
+    client.patch(f"/api/playlists/{pid}", json={"items": [a, b]})
+    assert client.get(f"/api/playlists/{pid}").get_json()["playlist"]["song_notes"] == {}
+    # the notes follow a moved song
+    client.patch(f"/api/playlists/{pid}", json={"song_notes": {a: "Moved"}})
+    client.post("/api/move", json={"name": a, "to": "Videos"})
+    reindex()
+    assert list(client.get(f"/api/playlists/{pid}").get_json()["playlist"]["song_notes"].values()) == ["Moved"]
+
+
+def test_playlist_song_notes_take_library_names(client):
+    r = client.post("/api/playlists", json={"title": "X", "song_notes": {"../../etc/passwd": "x"}})
+    assert r.status_code == 400
+    r = client.post("/api/playlists", json={"title": "X", "song_notes": ["not", "a", "dict"]})
+    assert r.status_code == 400
+    assert not any(p["title"] == "X" for p in client.get("/api/playlists").get_json()["playlists"])
+
 # ---------------------------------------------------------------- deleting
 
 def test_delete_album_removes_files_and_their_metadata(client):

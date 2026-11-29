@@ -10,6 +10,7 @@ import { ago, bytes, cleanChannel, cx, duration, resLabel, uploadDate } from "..
 import { Thumb } from "../components/Thumb";
 import { Confirm, Menu, MenuDivider, MenuItem, Switch } from "../components/ui";
 import { PlayerStage } from "../components/PlayerStage";
+import { Notes } from "../components/Notes";
 import { chapterAt, segmentAt, useTranscript } from "../lib/transcript";
 
 /** Current playback time of the shared player (updates ~4×/s while playing). */
@@ -139,7 +140,7 @@ export function Watch({ name }: { name: string }) {
     applied.current = key;
   }, [file, open, startAt]);
   const segs = useTranscript(file);
-  const [tab, setTab] = useState<"next" | "chapters" | "transcript" | "lyrics">("next");
+  const [tab, setTab] = useState<"next" | "chapters" | "transcript" | "lyrics" | "notes">("next");
   const [lyrics, setLyrics] = useState<{ synced: Segment[] | null; plain: string | null } | null>(null);
   useEffect(() => {
     setLyrics(null);
@@ -159,7 +160,9 @@ export function Watch({ name }: { name: string }) {
       toast({ kind: "bad", title: "Couldn't look up lyrics", body: e instanceof Error ? e.message : String(e) });
     }
   };
-  useEffect(() => setTab("next"), [name]);
+  useEffect(() => setTab((t) => (t === "notes" ? t : "next")), [name]);   // reading notes through a playlist: stay there
+  const hasNotes = !!(pl?.notes || pl?.song_note);
+  useEffect(() => { if (view && !hasNotes) setTab((t) => (t === "notes" ? "next" : t)); }, [view, hasNotes]);
   useEffect(() => { if (error instanceof HttpError && error.status === 404) navigate("/", true); }, [error, navigate]);
   useEffect(() => { document.title = file ? file.title : "Library"; return () => { document.title = "Library"; }; }, [file]);
   useEffect(() => { setAllNext(false); }, [name]);
@@ -254,6 +257,7 @@ export function Watch({ name }: { name: string }) {
                 ...(file.chapters ? [["chapters", "Chapters"]] : []),
                 ...(segs?.length ? [["transcript", "Transcript"]] : []),
                 ...(file.lyrics ? [["lyrics", "Lyrics"]] : []),
+                ...(hasNotes ? [["notes", "Notes"]] : []),
               ] as [typeof tab, React.ReactNode][]).map(([id, label]) => (
                 <button key={id} role="tab" aria-selected={tab === id} onClick={() => setTab(id)}
                   className={cx("relative min-w-0 truncate py-2 text-[13px] font-medium transition-colors",
@@ -275,6 +279,13 @@ export function Watch({ name }: { name: string }) {
             !lyrics ? <div className="mt-4 h-40 animate-pulse bg-surface" />
             : lyrics.synced ? <TranscriptView segs={lyrics.synced} el={player.media} lyrics />
             : <p className="mt-3 max-h-[70vh] overflow-y-auto whitespace-pre-line text-[14px] leading-relaxed text-fg/80">{lyrics.plain}</p>
+          )
+          : tab === "notes" && pl && hasNotes ? (
+            <div className="mt-3 max-h-[70vh] space-y-5 overflow-y-auto pb-2">
+              {pl.song_note && <Notes text={pl.song_note} />}
+              {pl.song_note && pl.notes && <div className="border-t border-line" />}
+              {pl.notes && <Notes text={pl.notes} className="text-fg/70" />}
+            </div>
           )
           : upNext.length
             ? (

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, GripVertical, Image as ImageIcon, Pencil, RotateCcw, Trash2, Upload, X } from "lucide-react";
+import { ArrowLeft, ChevronDown, GripVertical, Image as ImageIcon, Pencil, RotateCcw, Trash2, Upload, X } from "lucide-react";
 import { useStore } from "../store";
 import { HttpError, urls, type LibraryFile, type Playlist } from "../api";
 import { useQuery } from "../lib/cache";
@@ -7,6 +7,7 @@ import { Link, useRouter, watchPath } from "../router";
 import { bytes, cleanChannel, cx, duration, longDuration } from "../lib/format";
 import { Thumb } from "../components/Thumb";
 import { PlaylistCover } from "../components/PlaylistCover";
+import { Notes } from "../components/Notes";
 import { PlaylistDialog } from "../components/PlaylistDialog";
 import { CoverPicker } from "../components/CoverPicker";
 import { Confirm, Menu, MenuDivider, MenuItem } from "../components/ui";
@@ -103,6 +104,7 @@ export function PlaylistPage({ id }: { id: string }) {
   const [editing, setEditing] = useState(false);
   const [picking, setPicking] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [notesOpen, setNotesOpen] = useState(false);
   const upload = useRef<HTMLInputElement>(null);
   const { data, error } = useQuery<{ playlist: Playlist }>(urls.playlist(id));
   const p = data?.playlist;
@@ -169,6 +171,15 @@ export function PlaylistPage({ id }: { id: string }) {
               )}
             </Menu>
           </div>
+          {p.notes && (
+            <div className="mt-6 border-t border-line">
+              <button onClick={() => setNotesOpen(!notesOpen)} aria-expanded={notesOpen}
+                className="flex w-full items-center justify-between py-2.5 text-[13px] font-medium text-muted hover:text-fg">
+                Notes <ChevronDown className={cx("size-4 transition-transform", notesOpen && "rotate-180")} />
+              </button>
+              {notesOpen && <Notes text={p.notes} className="pb-2" />}
+            </div>
+          )}
         </div>
 
         <div className="min-w-0 md:pt-1">
@@ -188,7 +199,7 @@ export function PlaylistPage({ id }: { id: string }) {
       <input ref={upload} type="file" accept="image/*" className="hidden"
         onChange={(e) => { onUpload(e.target.files?.[0]); e.target.value = ""; }} />
       <PlaylistDialog open={editing} onClose={() => setEditing(false)} title="Edit playlist" submitLabel="Save"
-        initial={{ title: p.title, description: p.description }}
+        initial={{ title: p.title, description: p.description, notes: p.notes ?? "" }}
         onSubmit={(v) => updatePlaylist(p.id, v)} />
       <CoverPicker open={picking} onClose={() => setPicking(false)} items={items} square
         current={p.cover_upload ? null : p.cover_item}

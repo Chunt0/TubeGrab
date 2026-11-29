@@ -32,25 +32,26 @@ def api_playlist(pid: str):
 def api_playlist_create():
     data = request.get_json(force=True, silent=True) or {}
     p: dict = {"items": [], "cover": None, "created": _now()}
-    err = _pl_text({"title": data.get("title"), "description": data.get("description")}, p)
-    if err:
-        return jsonify(error=err), 400
     refs = _pl_refs(data.get("items") or [])
     if refs is None:
         return jsonify(error="Some items weren't found."), 400
+    err = _pl_text({k: data.get(k) for k in ("title", "description", "notes", "song_notes") if k == "title" or k in data}, p)
+    if err:
+        return jsonify(error=err), 400
     p["items"], p["updated"] = refs, _now()
     pid = uuid.uuid4().hex[:10]
     with _meta_lock:
         pls = _pl_all()
         pls[pid] = p
         _write_json(PLAYLISTS_FILE, pls)
-    return jsonify(playlist=_pl_out(pid, p, _index()))
+    return jsonify(playlist=_pl_out(pid, p, _index(), notes=True))
 
 
 @bp.patch("/api/playlists/<pid>")
 def api_playlist_update(pid: str):
-    """Any of: title, description, items (full ordered list of names),
-    cover_item (a name, or null to go back to the automatic cover)."""
+    """Any of: title, description, notes, song_notes ({name: note}, merged),
+    items (full ordered list of names), cover_item (a name, or null to go back
+    to the automatic cover)."""
     data = request.get_json(force=True, silent=True) or {}
     with _meta_lock:
         pls = _pl_all()
@@ -65,6 +66,8 @@ def api_playlist_update(pid: str):
             if refs is None:
                 return jsonify(error="Some items weren't found."), 400
             p["items"] = refs
+            if p.get("song_notes"):    # a song taken out takes its note with it
+                p["song_notes"] = {r: t for r, t in p["song_notes"].items() if r in refs}
         if "cover_item" in data:
             name = data["cover_item"]
             if name is None:
@@ -77,7 +80,7 @@ def api_playlist_update(pid: str):
             (PL_COVERS_DIR / f"{pid}.jpg").unlink(missing_ok=True)
         p["updated"] = _now()
         _write_json(PLAYLISTS_FILE, pls)
-    return jsonify(playlist=_pl_out(pid, p, _index()))
+    return jsonify(playlist=_pl_out(pid, p, _index(), notes=True))
 
 
 @bp.delete("/api/playlists/<pid>")
@@ -108,7 +111,7 @@ def api_playlist_upload_cover(pid: str):
             pls[pid]["cover"] = {"upload": uuid.uuid4().hex[:8]}
             pls[pid]["updated"] = _now()
             _write_json(PLAYLISTS_FILE, pls)
-    return jsonify(playlist=_pl_out(pid, pls[pid], _index()))
+    return jsonify(playlist=_pl_out(pid, pls[pid], _index(), notes=True))
 
 
 @bp.get("/playlist-cover/<pid>")

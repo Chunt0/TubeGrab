@@ -122,11 +122,13 @@ def api_watch(name: str):
     pl = _pl_all().get(pid) if pid else None
     if pl is not None:
         idx = _index()
-        names = [n for n in (_pl_resolve(ref, idx) for ref in pl.get("items", [])) if n]
+        pairs = [(n, ref) for ref in pl.get("items", []) if (n := _pl_resolve(ref, idx))]
+        names = [n for n, _ in pairs]
         if name in names:
             i = names.index(name)
             rows = _rows_by_names(con, names[max(0, i - 1):i + 201])
-            out["playlist"] = {"id": pid, "title": pl.get("title") or "Untitled", "position": i, "total": len(names)}
+            out["playlist"] = {"id": pid, "title": pl.get("title") or "Untitled", "position": i, "total": len(names),
+                               "notes": pl.get("notes") or "", "song_note": (pl.get("song_notes") or {}).get(pairs[i][1], "")}
             out["next"] = [rows[n] for n in names[i + 1:i + 201] if n in rows]
             out["prev"] = rows.get(names[i - 1]) if i > 0 else None
             return _cached_json(_json_bytes(out))
