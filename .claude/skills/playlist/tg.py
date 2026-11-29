@@ -460,8 +460,13 @@ def taste_rows(songs, extra=None):
     table(head, rows)
 
 
+SOUND_HELP = ("0..1: what 'like the seed' means. 0 = the same kind of music (style, genre, mood); "
+              "1 = the same sound (timbre, groove, tempo, texture), whatever it's called. Default 0.5")
+
+
 def cmd_similar(a):
-    out = ask(f"/similar?song={urllib.parse.quote(a.id)}&n={a.n}&other_artists={int(a.other_artists)}")
+    out = ask(f"/similar?song={urllib.parse.quote(a.id)}&n={a.n}&other_artists={int(a.other_artists)}"
+              + (f"&sound={a.sound}" if a.sound is not None else ""))
     s = out["song"]
     print(f"like: {s['artist']} — {s['title']} ({s['style']}, {s['bpm'] and round(s['bpm'])} bpm, {s['key']})")
     taste_rows(out["similar"], "sim")
@@ -485,6 +490,15 @@ def cmd_explain(a):
           f"near-liked {e['knn']} · unsure {e['unsure']}" + (f" · marked: {e['label']}" if e["label"] else ""))
     print(f"sound: {', '.join(f'{n} {p}' for n, p in e['styles'])} · moods: {', '.join(n for n, _ in e['moods'])} · "
           f"{e['bpm'] and round(e['bpm'])} bpm · {e['key']}")
+    snd = e.get("sound") or {}
+    if snd:
+        print("feel: " + " · ".join(filter(None, [
+            f"swing {snd['swing']:.2f} ({'swung' if snd['swing'] > 0.5 else 'straight'})" if "swing" in snd else None,
+            f"{snd['onset_rate']:.1f} onsets/s" if "onset_rate" in snd else None,
+            f"steady beat {snd['beat_regularity']:.2f}" if "beat_regularity" in snd else None,
+            f"brightness {snd['brightness_hz']:.0f} Hz" if "brightness_hz" in snd else None,
+            f"dynamic range {snd['dynamic_range_db']} dB" if "dynamic_range_db" in snd else None,
+            f"low end {snd['low_end']:.0%} of the beat" if "low_end" in snd else None])))
     for k, title in (("like_these", "closest liked songs"), ("unlike_these", "closest disliked songs")):
         if e[k]:
             print(f"\n{title}:")
@@ -514,7 +528,8 @@ def cmd_mix(a):
     body = {"seeds": a.seed or [], "text": a.text, "n": a.n, "minutes": a.minutes, "taste": a.taste,
             "discover": a.discover, "variety": a.variety, "per_artist": a.per_artist, "per_album": a.per_album,
             "bpm": lo_hi, "arc": a.arc, "fresh": a.fresh, "include_seeds": not a.no_seeds,
-            "create": a.create, "title": a.title, "description": a.description, "playlist": a.into}
+            "create": a.create, "title": a.title, "description": a.description, "playlist": a.into,
+            "sound": a.sound}
     out = ask("/build", body)
     taste_rows(out["songs"], "why")
     say_made(out)
@@ -556,6 +571,8 @@ def cmd_eval(a):
 
 def cmd_taste_status(a):
     for k, v in ask("/status").items():
+        if k == "blocks":
+            v = ", ".join(f"{b} {x:.0%}" for b, x in v.items())
         print(f"{k}: {v}")
 
 
@@ -639,6 +656,7 @@ def main():
     si.add_argument("id")
     si.add_argument("-n", type=int, default=20)
     si.add_argument("--other-artists", action="store_true", help="not the same artist")
+    si.add_argument("--sound", type=float, help=SOUND_HELP)
     si.set_defaults(fn=cmd_similar)
     se = sub.add_parser("search", help="songs whose sound matches words (taste service)")
     se.add_argument("words")
@@ -674,6 +692,7 @@ def main():
     mx.add_argument("--title")
     mx.add_argument("-d", "--description")
     mx.add_argument("--into", metavar="PLAYLIST_ID", help="replace this playlist's songs instead")
+    mx.add_argument("--sound", type=float, help=SOUND_HELP)
     mx.set_defaults(fn=cmd_mix)
     di = sub.add_parser("discover", help="songs to heart or dislike, so the model learns")
     di.add_argument("-n", type=int, default=20)

@@ -50,6 +50,12 @@ def songs() -> list[dict]:
     return out
 
 
+def album_genres() -> dict[str, set]:
+    """{collection key: MusicBrainz genres} for the Music folders that have them."""
+    lib = call("/api/library")
+    return {c["key"]: set(c.get("genres") or []) for c in lib["collections"] if c.get("section") == "Music"}
+
+
 def marks() -> dict:
     """{"fav": {...}, "dislike": {...}}, each {artists, albums, songs}."""
     return {"fav": call("/api/favorites"), "dislike": call("/api/dislikes")}

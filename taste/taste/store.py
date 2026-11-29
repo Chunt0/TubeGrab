@@ -57,13 +57,17 @@ class Store:
                  str(f.get("year") or ""), f.get("duration")))
 
     def save_result(self, ref: str, vectors: dict[str, np.ndarray], features: dict | None) -> None:
+        """Vectors replace the song's vectors of those spaces; features are merged into
+        its stored ones (a run that redid one stage keeps the others' results)."""
         with self.lock:
             self.con.execute("BEGIN")
             for space, v in vectors.items():
                 self.con.execute("INSERT OR REPLACE INTO vectors VALUES(?,?,?)",
                                  (ref, space, np.asarray(v, np.float32).tobytes()))
-            if features is not None:
-                self.con.execute("INSERT OR REPLACE INTO features VALUES(?,?)", (ref, json.dumps(features)))
+            if features:
+                row = self.con.execute("SELECT data FROM features WHERE ref=?", (ref,)).fetchone()
+                merged = {**(json.loads(row[0]) if row else {}), **features}
+                self.con.execute("INSERT OR REPLACE INTO features VALUES(?,?)", (ref, json.dumps(merged)))
             self.con.execute("UPDATE songs SET indexed_at=?, error=NULL WHERE ref=?", (now(), ref))
             self.con.execute("COMMIT")
 

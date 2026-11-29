@@ -19,18 +19,43 @@ TubeGrab (NAS)                         this service (agent-sandbox, 127.0.0.1:87
 
 | | from | used for |
 |---|---|---|
-| CLAP (512) | `laion/larger_clap_music_and_speech`, 10 s windows | sounds-like, and text search (audio and text share the space) |
-| MERT (1024) | `m-a-p/MERT-v1-330M`, all layers averaged | sounds-like (timbre, structure) |
-| EffNet (1280) + 400 styles | Essentia Discogs-EffNet | sounds-like, readable styles |
+| CLAP (512) | `laion/larger_clap_music_and_speech`, 10 s windows | style side of "sounds like", and text search (audio and text share the space) |
+| MERT low layers (1024) | `m-a-p/MERT-v1-330M`, layers 0–7 averaged | sound side: timbre, pitch, attack |
+| MERT texture (1024) | the same layers' spread over time | sound side: steady against busy, changing parts |
+| MERT high layers (1024) | layers 16–23 averaged | style side: what the sound adds up to |
+| EffNet (1280) + 400 styles | Essentia Discogs-EffNet | style side, readable styles |
+| rhythm (40) | `sonic.py`: tempo on a circle (half / double time meet), beat steadiness, onset rate, the groove (where in the beat sound starts, 12 steps: straight and swung), periodicity at ¼…4 beats, where the beat's energy sits (6 bands) | sound side |
+| timbre (59) | `sonic.py`: MFCC mean and spread, brightness, roll-off, flux, flatness, noisiness, spectral contrast, dynamic range | sound side |
+| arc (27) | `sonic.py`: loudness, brightness and busyness over the song's eighths | sound side: how it develops |
 | moods, instruments, danceable, voice… | Essentia heads on EffNet | taste profile in words, playlist energy |
-| tempo, key, loudness | Essentia | playlist order (tempo, Camelot key) |
+| tempo, key, loudness; swing, onsets/s, brightness, low end | Essentia; `sonic.py` | playlist order (tempo, Camelot key); `explain` |
 
 Windows: one per ~40 s of the song (1 to 8), skipping the first and last tenth.
 Revisions of both Hugging Face models are pinned (`config.py`); MERT runs code
-from its repo, read before pinning. Changing a model or revision re-embeds just
-that model's vectors on the next start. `larger_clap_music` would be the obvious
+from its repo, read before pinning. `larger_clap_music` would be the obvious
 choice but its text side is broken (every description embeds to about the same
 vector), so text search uses `music_and_speech`.
+
+Each block records what made it (`service.made_by`: model, revision, layers,
+`sonic.VERSION`). When that changes, the next start drops just that block and the
+indexer redoes it, running only the stages it needs (Essentia, measurements, CLAP,
+MERT). A song stays in the space while a block is missing: that block counts as
+the library's average for it.
+
+## Sound or style
+
+"Sounds like" mixes the blocks with two weight profiles (`config.py`): STYLE (CLAP,
+EffNet, MERT's high layers: what kind of music it is, close to how it would be
+described or tagged) and SOUND (MERT's low layers and texture, rhythm, timbre, arc:
+what it sounds like, whatever it's called). The `sound` dial (0..1, default 0.5)
+mixes them, for `similar` and for a mix's seeds.
+
+Why: the learned embeddings average a song into a texture. Before the sound side,
+nearest neighbours shared a genre tag 89 % of the time but were barely closer in
+tempo than random songs (0.18 octaves against 0.24). `taste bench` measures this on
+the library (same artist, same album, shared MusicBrainz genre, tempo, loudness and
+rhythm gaps; per dial setting and per block) and keeps every run, to compare
+changes against.
 
 ## The taste model (`model.py`)
 
@@ -60,7 +85,8 @@ uv sync                                # .venv with torch, transformers, essenti
 ln -sf ~/TubeGrab/taste/tubegrab-taste.service ~/.config/systemd/user/
 systemctl --user daemon-reload && systemctl --user enable --now tubegrab-taste
 journalctl --user -u tubegrab-taste -f # what it's doing
-.venv/bin/taste status                 # or: tg.py taste-status
+.venv/bin/taste status                 # or: tg.py taste-status (blocks: share of songs indexed)
+.venv/bin/taste bench                  # what neighbours share, per dial setting and block
 .venv/bin/python -m pytest             # tests (no GPU, no network)
 ```
 
@@ -69,6 +95,6 @@ requests at start). After changing a model in `config.py`, download it once:
 `HF_HUB_OFFLINE=0 .venv/bin/python -c "from taste.embed import Clap, Mert; Clap(); Mert()"`.
 
 Data: `~/.local/share/tubegrab-taste/taste.db` (`TASTE_DATA` moves it). A full
-index of ~8,000 songs takes a little over an hour on 18 workers; the CPU side
-(decode, EffNet, tempo, key) is the limit. Workers use one thread each: more
+index of ~10,000 songs takes about 1.5 hours on 18 workers; the CPU side
+(download, decode, EffNet, tempo, key, measurements) is the limit. Workers use one thread each: more
 threads per worker only fight over the cores.

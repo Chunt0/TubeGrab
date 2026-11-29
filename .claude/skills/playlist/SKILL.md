@@ -75,7 +75,8 @@ while listening, so keep them short and worth reading:
 - **Each song (2–4 short lines):** something about the artist, the record or the
   players that's worth knowing (who, where, when, a sample or a story); then what
   the model thinks: `taste 87/100`, and what it's close to among their liked songs
-  (`$TG explain ID` gives the score, styles, tempo and key, and the closest liked
+  (`$TG explain ID` gives the score, styles, tempo and key, the feel (swing,
+  onsets per second, brightness, dynamic range, low end), and the closest liked
   and disliked songs).
 - Only facts you're sure of. If unsure about a detail, leave it out rather than guess.
 - `**bold**` for a name or two, `## ` headings and `- ` lists in the playlist's notes.
@@ -98,6 +99,7 @@ $TG mix --seed ID --minutes 60 --create --title "…"   # sounds like a song, sh
 $TG mix --text "slow, warm, mostly acoustic" -n 20     # a description of the sound
 $TG mix --arc rise --bpm 120-135 …                     # energy over the playlist, tempo range
 $TG similar ID --other-artists                         # songs that sound like this one
+$TG similar ID --sound 1                               # by sound alone (timbre, groove, tempo), whatever the genre
 $TG search "dark synth with a driving beat"            # the sound, described in words
 $TG taste / --unsure / --bottom                        # its guesses about unmarked songs
 $TG explain ID · $TG profile                           # why; what the user leans towards
@@ -111,6 +113,10 @@ $TG changes · $TG feedback · $TG eval                  # new marks; how its pl
   learns), and orders songs so tempo, key and sound flow. Without `--create` it
   only prints the list: look it over, rerun with other options, then save it.
   Seeds can come from `songs`, `similar` or what the user named.
+- **`--sound`** (0–1, default 0.5) says what "like the seed" means: 0 = the same
+  kind of music (style, genre, mood, as it would be described), 1 = the same sound
+  (timbre, groove, tempo, texture), across genres. Higher for "this feel / this
+  groove / this production", lower for "more of this kind of music".
 - **`--taste`** (0–1, default 0.5) weighs taste against the seeds or text: lower
   for "exactly like this song", higher for "what I'll like". `--fresh` avoids songs
   it recommended before.

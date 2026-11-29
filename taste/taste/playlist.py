@@ -59,13 +59,14 @@ class Request:
     arc: str = "flow"            # flow | rise | fall | peak
     include_seeds: bool = True
     exclude: set[int] = field(default_factory=set)
+    sound: float | None = None   # the sound/style dial for "like the seeds" (None: the default)
 
 
 def candidates(sp: Space, t: Taste, req: Request, bad: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     """(score per song, relevance per song); excluded songs get -inf."""
     rel = np.zeros(sp.n, np.float32)
     if req.seeds:
-        s = np.max([sp.sim_to(i) for i in req.seeds], 0) * 0.5 + sp.sim_to(req.seeds) * 0.5
+        s = np.max([sp.sim_to(i, req.sound) for i in req.seeds], 0) * 0.5 + sp.sim_to(req.seeds, req.sound) * 0.5
         rel += zscore(s)
     if req.text is not None:
         rel += zscore(sp.text_sim(req.text))

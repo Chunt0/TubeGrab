@@ -12,10 +12,20 @@ from .config import WORKERS
 from .embed import Embedder
 from .store import Store
 
-GPU = {"clap", "mert"}
-ESSENTIA = {"effnet", "styles", "moodtheme", "instrument"}
-NEEDED = GPU | ESSENTIA
+# which stage of analyze() makes which stored spaces
+STAGE_SPACES = {
+    "essentia": {"effnet", "styles", "moodtheme", "instrument"},
+    "sonic": {"rhythm", "timbre", "arc"},
+    "clap": {"clap"},
+    "mert": {"mert_lo", "mert_hi", "mert_tex"},
+}
+ESSENTIA = STAGE_SPACES["essentia"]
+NEEDED = set().union(*STAGE_SPACES.values())
 MAX_TRIES = 3
+
+
+def stages_for(missing: set) -> tuple[str, ...]:
+    return tuple(st for st, spaces in STAGE_SPACES.items() if missing & spaces)
 
 
 def _safe(task):
@@ -36,7 +46,7 @@ def plan(files: list[dict], known: dict[str, dict], have: dict[str, set]) -> tup
         changed = k and k.get("duration") and f.get("duration") and abs(k["duration"] - f["duration"]) > 2
         missing = NEEDED if changed else NEEDED - have.get(f["ref"], set())
         if missing:
-            todo.append({**f, "_essentia": bool(missing & ESSENTIA)})
+            todo.append({**f, "_stages": stages_for(missing)})
     current = {f["ref"] for f in files}
     gone = [r for r in known if r not in current]
     return todo, gone
@@ -70,15 +80,20 @@ def sync(store: Store, embedder: Embedder, files: list[dict] | None = None, part
     log(f"index: {len(todo)} songs to do, {WORKERS} workers")
     t0, done, failed, batch = time.time(), 0, 0, []
     said = t0
-    tasks = [(f["ref"], f["name"], tubegrab.media_url(f["name"]), f.get("_essentia", True)) for f in todo]
+    tasks = [(f["ref"], f["name"], tubegrab.media_url(f["name"]), f.get("_stages") or tuple(STAGE_SPACES))
+             for f in todo]
 
     def flush():
         nonlocal done
         if not batch:
             return
-        embs = embedder.songs([r["windows"] for r in batch])
-        for r, e in zip(batch, embs):
-            store.save_result(r["ref"], {**r["vectors"], **e}, r["features"])
+        groups: dict[tuple, list] = {}       # songs that want the same GPU models go together
+        for r in batch:
+            groups.setdefault(tuple(r["gpu"]), []).append(r)
+        for models, rs in groups.items():
+            embs = embedder.songs([r["windows"] for r in rs], models) if models else [{} for _ in rs]
+            for r, e in zip(rs, embs):
+                store.save_result(r["ref"], {**r["vectors"], **e}, r["features"])
         done += len(batch)
         batch.clear()
         on_batch(done)
@@ -113,7 +128,7 @@ def sync(store: Store, embedder: Embedder, files: list[dict] | None = None, part
                 batch.append(r)
             if broken:
                 break
-            if sum(len(x["windows"]) for x in batch) >= 96:
+            if sum(len(x["windows"]) if x["windows"] is not None else 1 for x in batch) >= 96:
                 flush()
                 if time.time() - said > 60:
                     said = time.time()

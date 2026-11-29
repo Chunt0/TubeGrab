@@ -145,6 +145,8 @@ class Taste:
             "unlike_these": self.nearest(i, self.neg),
             "styles": f.get("styles", [])[:3], "moods": f.get("moodtheme", [])[:3],
             "bpm": f.get("bpm"), "key": f"{f.get('key', '')} {f.get('scale', '')}".strip(),
+            "sound": {k: f[k] for k in ("swing", "onset_rate", "beat_regularity", "brightness_hz",
+                                        "dynamic_range_db", "low_end") if k in f},
         }
 
     def profile(self, k: int = 12) -> dict:

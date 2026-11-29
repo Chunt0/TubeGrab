@@ -56,11 +56,17 @@ class Clap:
         return _unit(o.pooler_output.float().cpu().numpy())
 
 
+LO, HI = range(0, 8), range(16, 24)     # MERT's 24 layers: the first third and the last
+
+
 class Mert:
-    """MERT-v1-330M at 24 kHz. A window's vector: every layer's output averaged over
-    time, then over layers (low layers carry timbre, high ones structure and style).
-    The layers are caught with hooks: transformers 5 no longer passes this model's
-    hidden states back."""
+    """MERT-v1-330M at 24 kHz. Low layers carry the sound itself (timbre, pitch,
+    attack), high layers what it adds up to (style, structure), so they are kept
+    apart: for a window, `mert_lo` and `mert_hi` are those layers' outputs averaged
+    over time and then over the layers, and `mert_tex` is how much the low layers
+    move over the 10 s (their spread over time): steady pads against busy, changing
+    parts. The layers are caught with hooks: transformers 5 no longer passes this
+    model's hidden states back."""
 
     def __init__(self):
         from transformers import AutoModel
@@ -71,9 +77,10 @@ class Mert:
             layer.register_forward_hook(lambda m, i, o: self.caught.append(o[0] if isinstance(o, tuple) else o))
 
     @torch.no_grad()
-    def audio(self, wins48: np.ndarray, batch: int = 16) -> np.ndarray:
+    def audio(self, wins48: np.ndarray, batch: int = 16) -> dict[str, np.ndarray]:
+        """(n windows at 48 kHz) → {"mert_lo", "mert_hi", "mert_tex"}: (n, 1024) each, unit length."""
         import torchaudio.functional as AF
-        out = []
+        out: dict[str, list] = {}
         for i in range(0, len(wins48), batch):
             x = torch.from_numpy(np.ascontiguousarray(wins48[i:i + batch])).to(DEVICE)
             x = AF.resample(x, 48000, 24000)[:, :WINDOW_S * 24000]
@@ -81,9 +88,14 @@ class Mert:
             x = (x - x.mean(1, keepdim=True)) / torch.sqrt(x.var(1, keepdim=True) + 1e-7)
             self.caught.clear()
             self.model(x.half())
-            layers = torch.stack([h.float().mean(1) for h in self.caught], 1)   # (b, 24, 1024)
-            out.append(layers.mean(1).cpu().numpy())
-        return _unit(np.concatenate(out))
+            h = self.caught
+            lo = torch.stack([h[k].float().mean(1) for k in LO], 1).mean(1)
+            hi = torch.stack([h[k].float().mean(1) for k in HI], 1).mean(1)
+            tex = torch.stack([h[k].float().std(1) for k in LO], 1).mean(1)
+            for k, v in (("mert_lo", lo), ("mert_hi", hi), ("mert_tex", tex)):
+                out.setdefault(k, []).append(v.cpu().numpy())
+            self.caught.clear()
+        return {k: _unit(np.concatenate(v)) for k, v in out.items()}
 
 
 class Embedder:
@@ -95,21 +107,26 @@ class Embedder:
 
     def _load(self, mert: bool):
         if self.clap is None:
-            self.clap = Clap()
+            self.clap = Clap()      # also for searches, so it's always loaded
         if mert and self.mert is None:
             self.mert = Mert()
         self.used = time.time()
 
-    def songs(self, wins_per_song: list[np.ndarray]) -> list[dict[str, np.ndarray]]:
-        """For each song's windows: {"clap": 512, "mert": 1024}, the windows averaged."""
+    def songs(self, wins_per_song: list[np.ndarray], models=("clap", "mert")) -> list[dict[str, np.ndarray]]:
+        """For each song's windows: {"clap": 512, "mert_lo" / "mert_hi" / "mert_tex": 1024},
+        the windows averaged; `models`: which of the two to run."""
         with _lock:
-            self._load(mert=True)
+            self._load(mert="mert" in models)
             flat = np.concatenate(wins_per_song)
-            c, m = self.clap.audio(flat), self.mert.audio(flat)
+            per: dict[str, np.ndarray] = {}
+            if "clap" in models:
+                per["clap"] = self.clap.audio(flat)
+            if "mert" in models:
+                per.update(self.mert.audio(flat))
             out, i = [], 0
             for w in wins_per_song:
                 n = len(w)
-                out.append({"clap": _unit(c[i:i + n].mean(0)), "mert": _unit(m[i:i + n].mean(0))})
+                out.append({k: _unit(v[i:i + n].mean(0)) for k, v in per.items()})
                 i += n
             self.used = time.time()
             return out

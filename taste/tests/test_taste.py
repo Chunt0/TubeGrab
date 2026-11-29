@@ -3,7 +3,6 @@
 import numpy as np
 import pytest
 
-from taste.config import CLAP_MODEL, CLAP_REVISION, MERT_MODEL, MERT_REVISION
 from taste.extract import windows
 from taste.indexer import NEEDED, plan
 from taste.model import Taste, labels
@@ -12,15 +11,17 @@ from taste.service import diff_marks
 from taste.space import Space
 from taste.store import Store
 
-DIMS = {"clap": 512, "mert": 1024, "effnet": 1280, "styles": 400, "moodtheme": 56, "instrument": 40}
+DIMS = {"clap": 512, "mert_lo": 1024, "mert_hi": 1024, "mert_tex": 1024, "effnet": 1280, "styles": 400,
+        "moodtheme": 56, "instrument": 40, "rhythm": 40, "timbre": 59, "arc": 27}
 
 
 def library(tmp_path, groups=6, per_artist=12, artists_per_group=3, seed=0):
     """Songs in `groups` sound clusters; each artist sits in one cluster."""
     rng = np.random.default_rng(seed)
+    from taste.service import made_by
     st = Store(tmp_path / "t.db")
-    st.put("model:clap", f"{CLAP_MODEL}@{CLAP_REVISION}")      # made with today's models
-    st.put("model:mert", f"{MERT_MODEL}@{MERT_REVISION}")
+    for space, model in made_by().items():                      # made with today's models
+        st.put(f"model:{space}", model)
     centres = {s: rng.normal(0, 1, (groups, d)) for s, d in DIMS.items()}
     n = 0
     for g in range(groups):
@@ -207,19 +208,95 @@ def test_model_follows_marks_even_when_unchanged_since_last_run(tmp_path, monkey
 
 
 def test_new_gpu_model_redoes_only_its_vectors(tmp_path):
-    """Changing CLAP drops the clap vectors; the plan then asks for the GPU models only
-    (Essentia's results stay)."""
+    """Changing CLAP drops the clap vectors; the plan then asks for CLAP only
+    (Essentia's, MERT's and the measured blocks stay)."""
     from taste import service
     st = library(tmp_path, groups=1, per_artist=3, artists_per_group=1)
     st.put("model:clap", "old/clap@1")
     service.Engine(store=st, embedder=object())
     have = st.spaces_of()
-    assert all("clap" not in v and "effnet" in v and "mert" in v for v in have.values())
+    assert all("clap" not in v and "effnet" in v and "mert_lo" in v and "rhythm" in v for v in have.values())
     files = [{"ref": r, "duration": k["duration"]} for r, k in st.known().items()]
     todo, _ = plan(files, st.known(), have)
-    assert len(todo) == 3 and not any(f["_essentia"] for f in todo)
+    assert len(todo) == 3 and all(f["_stages"] == ("clap",) for f in todo)
     st.save_result(todo[0]["ref"], {"clap": np.ones(512)}, None)       # features kept
     assert st.features()[todo[0]["ref"]]["bpm"]
+
+
+def test_new_block_is_planned_alone_and_features_merge(tmp_path):
+    """An index from before the measured blocks and the MERT split: songs need only
+    the sonic and MERT stages, the old all-layers MERT goes, and the new features
+    join the stored ones."""
+    from taste import service
+    st = library(tmp_path, groups=1, per_artist=2, artists_per_group=1)
+    for s in ("rhythm", "timbre", "arc", "mert_lo", "mert_hi", "mert_tex"):
+        st.drop_space(s)
+    ref = next(iter(st.known()))
+    st.save_result(ref, {"mert": np.ones(1024)}, None)
+    st.put("model:mert", "m-a-p/MERT-v1-330M@old")
+    service.Engine(store=st, embedder=object())
+    assert all("mert" not in v for v in st.spaces_of().values())
+    files = [{"ref": r, "duration": k["duration"]} for r, k in st.known().items()]
+    todo, _ = plan(files, st.known(), st.spaces_of())
+    assert {f["_stages"] for f in todo} == {("sonic", "mert")}
+    st.save_result(ref, {}, {"swing": 0.6})
+    assert st.features()[ref]["swing"] == 0.6 and st.features()[ref]["bpm"]
+
+
+def test_songs_missing_a_new_block_stay_in_the_space(tmp_path):
+    st = library(tmp_path, groups=2, per_artist=3, artists_per_group=1)
+    ref = sorted(st.known())[0]
+    st.con.execute("DELETE FROM vectors WHERE ref=? AND space IN ('rhythm', 'mert_lo')", (ref,))
+    sp = Space(st)
+    assert sp.n == 6 and sp.coverage["rhythm"] == pytest.approx(5 / 6)
+    i = sp.idx[ref]
+    assert np.allclose(sp.V["rhythm"][i], 0, atol=1e-5)        # no pull either way
+    assert np.isfinite(sp.sim_to(i)).all()
+
+
+def test_the_dial_moves_neighbours_from_style_to_sound(tmp_path):
+    """Song A shares its style blocks with B and its sound blocks with C: by style B is
+    nearest, by sound C is."""
+    st = library(tmp_path, groups=4, per_artist=3, artists_per_group=1)
+    sp0 = Space(st)
+    a, b, c = sp0.refs[0], sp0.refs[3], sp0.refs[6]
+    rng = np.random.default_rng(1)
+    vec = lambda ref, s: np.frombuffer(st.q("SELECT vec FROM vectors WHERE ref=? AND space=?", (ref, s))[0][0], np.float32)
+    style, sound = ("clap", "effnet", "mert_hi"), ("mert_lo", "mert_tex", "rhythm", "timbre", "arc")
+    st.save_result(b, {s: vec(a, s) + rng.normal(0, 0.05, len(vec(a, s))) for s in style}, None)
+    st.save_result(c, {s: vec(a, s) + rng.normal(0, 0.05, len(vec(a, s))) for s in sound}, None)
+    sp = Space(st)
+    i = sp.idx[a]
+    for sound_dial, want in ((0.0, b), (1.0, c)):
+        s = sp.sim_to(i, sound_dial)
+        s[i] = -np.inf
+        assert sp.refs[int(np.argmax(s))] == want
+
+
+def test_measured_rhythm_hears_swing_and_tempo():
+    """Click tracks: swung against straight 8ths at the same tempo differ in rhythm
+    more than the same pattern played with another sound does."""
+    from taste.sonic import SR, measure
+
+    def clicks(bpm, swing=False, tone=1000, secs=20):
+        x = np.zeros(int(secs * SR), np.float32)
+        beat = 60 / bpm
+        n = 800
+        ping = np.sin(2 * np.pi * tone * np.arange(n) / SR) * np.exp(-np.arange(n) / 150)
+        ticks = np.arange(0, secs - 1, beat)
+        for t in ticks:
+            for off, amp in ((0, 1.0), ((2 / 3 if swing else 0.5) * beat, 0.6)):
+                i = int((t + off) * SR)
+                x[i:i + n] += amp * ping
+        return measure(x + 1e-3 * np.random.default_rng(0).standard_normal(len(x)).astype(np.float32), bpm, ticks, 3)
+
+    (straight, f1), (swung, f2), (other_sound, _) = clicks(120), clicks(120, swing=True), clicks(120, tone=300)
+    gap = lambda u, v: np.linalg.norm(u["rhythm"][6:18] - v["rhythm"][6:18])     # the groove pattern
+    assert gap(straight, swung) > 3 * gap(straight, other_sound)
+    assert f2["swing"] > 0.5 > f1["swing"]
+    assert np.linalg.norm(straight["timbre"] - other_sound["timbre"]) > np.linalg.norm(straight["timbre"] - swung["timbre"])
+    (fast, _), (half, _) = clicks(140), clicks(70)
+    assert abs(fast["rhythm"][0] - half["rhythm"][0]) < 1e-6        # half time sits at the same place on the tempo circle
 
 
 def test_song_key_same_song_other_versions():

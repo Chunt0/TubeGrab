@@ -1,6 +1,8 @@
 """CPU side of indexing, run in worker processes: download a song, decode it once
 to the three sample rates the models want, run Essentia (Discogs-EffNet and its
-heads, tempo, key), and cut the windows the GPU models hear.
+heads, tempo, key), measure rhythm, timbre and arc (sonic.py), and cut the windows
+the GPU models hear. Each task says which of these it needs (`STAGES`), so a song
+that only lacks a new block gets only that.
 
 Essentia's TensorFlow would take the GPU too; the workers hide it
 (CUDA_VISIBLE_DEVICES="" before essentia is imported), so the GPU stays with
@@ -16,6 +18,7 @@ from pathlib import Path
 import numpy as np
 
 from .config import MAX_DECODE_S, MODELS, WINDOW_S
+from . import sonic
 
 SR_CLAP, SR_EFFNET, SR_RHYTHM = 48000, 16000, 44100
 
@@ -117,11 +120,15 @@ def _positive(name: str, cls: list[str], probs: np.ndarray) -> float:
     return float(probs[0] if len(cls) == 1 else probs[cls.index(name)])
 
 
+STAGES = ("essentia", "sonic", "clap", "mert")
+
+
 def analyze(task: tuple) -> dict:
-    """task = (ref, name, media url or path[, essentia]). Returns vectors, features and the
-    CLAP-rate windows. essentia=False: only the windows (the GPU models changed, Essentia's
-    results are kept)."""
-    ref, name, src, essentia = (*task, True)[:4]
+    """task = (ref, name, media url or path[, stages]). Returns vectors, features (only
+    the ones the stages made: they are merged into what's stored) and, when CLAP or
+    MERT is wanted, the CLAP-rate windows for the GPU."""
+    ref, name, src, stages = (*task, STAGES)[:4]
+    stages = set(stages)
     if _ess is None:
         _init()
     with tempfile.TemporaryDirectory(prefix="taste-", dir="/dev/shm" if os.path.isdir("/dev/shm") else None) as d:
@@ -133,13 +140,28 @@ def analyze(task: tuple) -> dict:
         else:
             path = Path(src)
         audio = decode(path, tmp)
-    if not essentia:
-        return {"ref": ref, "vectors": {}, "features": None, "windows": windows(audio[SR_CLAP], SR_CLAP)}
-
     a16, a44 = audio[SR_EFFNET], audio[SR_RHYTHM]
+    wins = windows(audio[SR_CLAP], SR_CLAP) if stages & {"clap", "mert"} else None
+    feats: dict = {}
+    vectors: dict = {}
+    beat = None
+    if "essentia" in stages:
+        beat = _essentia(a16, a44, vectors, feats)
+    if "sonic" in stages:
+        bpm, ticks, conf = beat or _ess["rhythm"](a44)[:3]
+        v, f = sonic.measure(a44, bpm, ticks, conf)
+        vectors.update(v)
+        feats.update(f)
+    return {"ref": ref, "vectors": vectors, "features": feats or None, "windows": wins,
+            "gpu": sorted(stages & {"clap", "mert"})}
+
+
+def _essentia(a16: np.ndarray, a44: np.ndarray, vectors: dict, feats: dict) -> tuple:
+    """Discogs-EffNet, its heads, tempo, key, loudness → vectors and feats (in place).
+    Returns the beat tracker's (bpm, ticks, confidence) for the sonic measurements."""
     emb = _ess["effnet"](a16)                       # (patches, 1280)
-    feats: dict = {"seconds": round(len(a16) / SR_EFFNET, 1)}
-    vectors = {"effnet": emb.mean(0)}
+    feats["seconds"] = round(len(a16) / SR_EFFNET, 1)
+    vectors["effnet"] = emb.mean(0)
     for hname, algo in _ess["heads"].items():
         probs = np.asarray(algo(emb)).mean(0)
         cls = _ess["classes"][hname]
@@ -149,9 +171,9 @@ def analyze(task: tuple) -> dict:
             feats[hname] = [[cls[i], round(float(probs[i]), 3)] for i in top]
         else:
             feats[hname] = round(_positive(hname, cls, probs), 3)
-    bpm, _, conf, _, _ = _ess["rhythm"](a44)
+    bpm, ticks, conf, _, _ = _ess["rhythm"](a44)
     key, scale, strength = _ess["key"](a44)
     rms = float(np.sqrt(np.mean(np.square(a16)))) if len(a16) else 0.0
     feats.update(bpm=round(float(bpm), 1), bpm_conf=round(float(conf), 2), key=key, scale=scale,
                  key_strength=round(float(strength), 2), loudness_db=round(20 * np.log10(rms + 1e-9), 1))
-    return {"ref": ref, "vectors": vectors, "features": feats, "windows": windows(audio[SR_CLAP], SR_CLAP)}
+    return bpm, ticks, conf

@@ -21,7 +21,20 @@ WINDOW_S = 10                 # each song is heard as a few 10 s windows spread 
 MAX_DECODE_S = 20 * 60        # long mixes: only the first 20 minutes
 WORKERS = int(os.environ.get("TASTE_WORKERS", max(1, min(20, len(os.sched_getaffinity(0)) - 2))))
 
-# the vector spaces kept for every song, and how much each counts in "sounds like"
-SPACES = {"clap": 0.4, "mert": 0.4, "effnet": 0.2}
+# The blocks kept for every song, and how much each counts in "sounds like". Two
+# profiles, mixed by the `sound` dial (0..1, default SOUND): STYLE leans on what the
+# music is (CLAP and EffNet learned from descriptions and genre tags; MERT's high
+# layers), SOUND on what it sounds like (MERT's low layers and their texture, and
+# measured rhythm, timbre and arc, see sonic.py).
+STYLE = {"clap": 0.35, "effnet": 0.35, "mert_hi": 0.2, "mert_lo": 0.1}
+SOUND = {"mert_lo": 0.25, "mert_tex": 0.15, "rhythm": 0.25, "timbre": 0.2, "arc": 0.05, "clap": 0.1}
+SOUND_DEFAULT = 0.5
+SPACES = tuple(dict.fromkeys([*STYLE, *SOUND]))      # every block, once
+MEASURED = ("rhythm", "timbre", "arc")              # raw measurements: standardised before comparing
+
+
+def weights(sound: float = SOUND_DEFAULT) -> dict[str, float]:
+    sound = min(1.0, max(0.0, float(sound)))
+    return {s: (1 - sound) * STYLE.get(s, 0) + sound * SOUND.get(s, 0) for s in SPACES}
 
 DATA.mkdir(parents=True, exist_ok=True)

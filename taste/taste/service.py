@@ -21,6 +21,8 @@ import numpy as np
 
 from . import tubegrab
 from .config import CLAP_MODEL, CLAP_REVISION, HOST, MERT_MODEL, MERT_REVISION, PORT
+from . import bench, sonic
+from .embed import HI, LO
 from .embed import Embedder
 from .indexer import sync
 from .model import Taste
@@ -30,6 +32,16 @@ from .store import Store, now
 
 FULL_SYNC_EVERY = 30 * 60
 SETTLE = 20          # seconds after a change before syncing (an album lands file by file)
+
+
+def made_by() -> dict[str, str]:
+    """What each stored block is made with; a change redoes that block."""
+    mert = f"{MERT_MODEL}@{MERT_REVISION}"
+    return {"clap": f"{CLAP_MODEL}@{CLAP_REVISION}",
+            "mert_lo": f"{mert} layers {LO.start}-{LO.stop - 1} mean",
+            "mert_hi": f"{mert} layers {HI.start}-{HI.stop - 1} mean",
+            "mert_tex": f"{mert} layers {LO.start}-{LO.stop - 1} spread over time",
+            **{b: sonic.VERSION for b in ("rhythm", "timbre", "arc")}}
 
 
 def log(msg: str) -> None:
@@ -55,15 +67,19 @@ class Engine:
         self.rebuild()
 
     def check_models(self) -> None:
-        """A different CLAP or MERT (or revision) than the stored vectors were made with:
-        drop those vectors, so the indexer redoes just them."""
-        for space, model in (("clap", f"{CLAP_MODEL}@{CLAP_REVISION}"), ("mert", f"{MERT_MODEL}@{MERT_REVISION}")):
+        """A block made differently than its stored vectors (another CLAP or MERT or
+        revision, other MERT layers, changed measurements): drop those vectors, so
+        the indexer redoes just them."""
+        for space, model in made_by().items():
             was = self.store.get(f"model:{space}")
             if was != model:
                 if was is not None or self.store.q("SELECT 1 FROM vectors WHERE space=? LIMIT 1", (space,)):
                     log(f"models: {space} is now {model} (was {was}); its vectors will be redone")
                     self.store.drop_space(space)
                 self.store.put(f"model:{space}", model)
+        if self.store.get("model:mert") is not None:     # all layers averaged: replaced by mert_lo / mert_hi
+            self.store.drop_space("mert")
+            self.store.q("DELETE FROM meta WHERE k='model:mert'")
 
     # ------------------------------------------------------------ state
     def rebuild(self) -> None:
@@ -200,12 +216,13 @@ class Engine:
                 "last_sync": time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(self.last_sync)) if self.last_sync else None,
                 "model_ready": bool(t and t.ready),
                 "liked_songs": int(t.pos.sum()) if t else 0, "disliked_songs": int(t.neg.sum()) if t else 0,
+                "blocks": {k: round(v, 3) for k, v in (sp.coverage if sp else {}).items()},
                 "recommendations_made": len(self.store.recs())}
 
-    def similar(self, song: str, n: int = 20, other_artists: bool = False) -> dict:
+    def similar(self, song: str, n: int = 20, other_artists: bool = False, sound: float | None = None) -> dict:
         sp, t = self.need()
         i = self.find(sp, song)
-        s = sp.sim_to(i)
+        s = sp.sim_to(i, sound)
         s[i] = -np.inf
         if other_artists:
             s[[j for j in range(sp.n) if sp.artist[j] == sp.artist[i]]] = -np.inf
@@ -219,6 +236,17 @@ class Engine:
         rank = s if not taste else (1 - taste) * (s - s.mean()) / (s.std() + 1e-9) + taste * (t.taste - 50) / 29
         top = sp.distinct(np.argsort(-rank), n)
         return {"query": q, "songs": [self.row(sp, t, j, match=round(float(s[j]), 3)) for j in top]}
+
+    def bench(self, sample: int = 1500) -> dict:
+        """What nearest neighbours share at each dial setting and per block (bench.py);
+        each run is kept, the last few come back with it."""
+        sp, _ = self.need()
+        res = bench.run(sp, tubegrab.album_genres(), sample=sample)
+        res["at"] = now()
+        runs = (self.store.get("bench") or [])[-9:] + [res]
+        self.store.put("bench", runs)
+        return {**res, "table": bench.table(res),
+                "earlier": [{"at": r["at"], "sound=0.5": r["dial"].get("0.5")} for r in runs[:-1]]}
 
     def ranked(self, n: int = 30, which: str = "top", unmarked: bool = True) -> dict:
         sp, t = self.need()
@@ -252,7 +280,8 @@ class Engine:
             taste=float(body.get("taste", 0.5)), discover=float(body.get("discover", 0.15)),
             variety=float(body.get("variety", 0.3)), per_artist=int(body.get("per_artist", 2)),
             per_album=int(body.get("per_album", 2)), arc=body.get("arc") or "flow",
-            bpm=tuple(body["bpm"]) if body.get("bpm") else None, include_seeds=bool(body.get("include_seeds", True)))
+            bpm=tuple(body["bpm"]) if body.get("bpm") else None, include_seeds=bool(body.get("include_seeds", True)),
+            sound=float(body["sound"]) if body.get("sound") is not None else None)
         if body.get("fresh"):
             req.exclude = {sp.idx[r] for _, _, _, r, *_ in self.store.recs() if r in sp.idx}
         picks = select(sp, t, req, self.bad_mask(sp))
@@ -358,7 +387,9 @@ def make_handler(engine: Engine):
             n = int(q.get("n", 20))
             routes = {
                 "/status": lambda: engine.status(),
-                "/similar": lambda: (engine.refresh(), engine.similar(q["song"], n, q.get("other_artists") == "1"))[1],
+                "/similar": lambda: (engine.refresh(), engine.similar(q["song"], n, q.get("other_artists") == "1",
+                                                                       float(q["sound"]) if q.get("sound") else None))[1],
+                "/bench": lambda: engine.bench(int(q.get("sample", 1500))),
                 "/search": lambda: (engine.refresh(), engine.search(q["q"], n, float(q.get("taste", 0))))[1],
                 "/taste": lambda: (engine.refresh(), engine.ranked(n, q.get("which", "top"), q.get("all") != "1"))[1],
                 "/explain": lambda: (engine.refresh(), engine.explain(q["song"]))[1],
