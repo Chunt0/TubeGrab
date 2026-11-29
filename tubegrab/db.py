@@ -19,6 +19,8 @@ from .meta import _plays, _progress
 DB_FILE = META_DIR / "library.db"
 DB_SCHEMA = 3   # 3: search text without accents (_search_text)
 _dbl = threading.local()
+CACHE_KB = 2000                 # private page cache per connection
+MMAP_BYTES = 256 * 1024 * 1024  # the index is read through a shared map, up to this size
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS files(
@@ -54,7 +56,11 @@ def _db() -> sqlite3.Connection:
     if con is None:
         con = sqlite3.connect(DB_FILE, timeout=15, isolation_level=None, check_same_thread=False)
         con.row_factory = sqlite3.Row
-        for p in ("journal_mode=WAL", "synchronous=NORMAL", "busy_timeout=15000", "temp_store=MEMORY", "cache_size=-16000"):
+        # Every server thread gets its own connection, so a private page cache would
+        # hold a copy of the whole index per thread (66 threads: 600 MB on a 2 GB NAS).
+        # Read through one shared memory map instead and keep each private cache small.
+        for p in ("journal_mode=WAL", "synchronous=NORMAL", "busy_timeout=15000", "temp_store=MEMORY",
+                  f"cache_size=-{CACHE_KB}", f"mmap_size={MMAP_BYTES}"):
             con.execute(f"PRAGMA {p}")
         _dbl.con = con
     return con

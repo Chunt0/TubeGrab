@@ -172,3 +172,24 @@ def test_lyrics_lookup_it_wont_answer_is_no_lyrics_not_offline(lib, monkeypatch)
     assert (config.META_DIR / "mix00000001.nolyrics").exists()
     assert (config.META_DIR / "song0000001.nolyrics").exists()   # the backfill went on
     assert len(asked) == 4   # get + search for each
+
+
+def test_each_threads_index_connection_shares_one_page_cache(lib):
+    # One connection per server thread: a private 16 MB page cache each held a copy
+    # of the whole index per thread, 600 MB on the NAS. They read through a shared
+    # memory map instead and keep only a small private cache.
+    import threading
+    from tubegrab import db
+    seen = []
+    def look():
+        con = db._db()
+        seen.append((con.execute("PRAGMA cache_size").fetchone()[0], con.execute("PRAGMA mmap_size").fetchone()[0]))
+    ts = [threading.Thread(target=look) for _ in range(3)]
+    for t in ts:
+        t.start()
+    for t in ts:
+        t.join()
+    assert len(seen) == 3
+    for cache, mmap in seen:
+        assert -2000 <= cache < 0          # at most 2 MB of private pages
+        assert mmap >= 64 * 1024 * 1024    # the rest comes from the shared map
