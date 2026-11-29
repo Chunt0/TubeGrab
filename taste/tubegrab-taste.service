@@ -1,0 +1,17 @@
+# systemd user service. Install:
+#   ln -sf ~/TubeGrab/taste/tubegrab-taste.service ~/.config/systemd/user/
+#   systemctl --user daemon-reload && systemctl --user enable --now tubegrab-taste
+[Unit]
+Description=TubeGrab taste service (audio embeddings + taste model)
+After=network-online.target
+
+[Service]
+WorkingDirectory=%h/TubeGrab/taste
+ExecStart=%h/TubeGrab/taste/.venv/bin/taste serve
+Environment=PYTHONUNBUFFERED=1 TF_CPP_MIN_LOG_LEVEL=3 TRANSFORMERS_VERBOSITY=error HF_HUB_DISABLE_PROGRESS_BARS=1 HF_HUB_OFFLINE=1 TOKENIZERS_PARALLELISM=false OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
+Nice=10
+Restart=on-failure
+RestartSec=30
+
+[Install]
+WantedBy=default.target

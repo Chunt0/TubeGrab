@@ -29,14 +29,22 @@ library *name* is a file's path inside the library, e.g.
   only records these (nothing is hidden); an item is never both hearted and disliked.
 - `GET /api/playlists`: `playlists[]`: `id`, `title`, `description`, `items`
   (names, in order), `count`, `duration`.
-- `GET /api/playlists/<id>`: the same plus `files` (full file entries).
+- `GET /api/playlists/<id>`: the same plus `files` (full file entries), `notes`
+  (text) and `song_notes` (`{name: text}`). Every answer about one playlist
+  (create, change, cover) has `notes` and `song_notes` too.
 
 ## Writing
 
-- `POST /api/playlists` `{title, description?, items: [name]}` → `{playlist}`.
-  Titles are cut at 120 characters, descriptions at 1000; unknown names are refused (400).
-- `PATCH /api/playlists/<id>` with any of `{title, description, items}`
-  (`items`: the whole new list, in order).
+- `POST /api/playlists` `{title, description?, notes?, song_notes?, items: [name]}` → `{playlist}`.
+  Titles are cut at 120 characters, descriptions at 1000, notes at 20000, a song
+  note at 4000; unknown names are refused (400).
+- `PATCH /api/playlists/<id>` with any of `{title, description, notes, song_notes, items}`
+  (`items`: the whole new list, in order; `song_notes`: `{name: text}`, merged
+  into what's there, `""` removes one). A song taken out of the playlist loses its note.
+- Notes show in the app: the playlist page has a Notes drop-down (the playlist's
+  notes); while a song plays from the playlist, a Notes tab shows that song's note
+  and the playlist's. No notes: no drop-down, no tab. Text: paragraphs, `## ` headings,
+  `- ` lists, `**bold**`.
 - `POST /api/favorites` `{kind: "artist"|"album"|"song", id, on}`: id is the
   artist name, the album's collection key, or the song's name. Answer: the
   favorites. Hearting something takes away its dislike.
@@ -51,3 +59,24 @@ album's goes with its folder.
 
 Playlists reference files (by id, so they survive renames and re-filing); they
 never copy or change the music. The web page for a playlist is `/p/<id>`.
+
+## The taste service (agent-sandbox only)
+
+`tg.py`'s taste commands call a separate service at `$TASTE_URL`
+(default `http://127.0.0.1:8766`; code in `taste/`, see `taste/README.md`).
+JSON in and out; every question first refreshes marks and plays from TubeGrab.
+
+- `GET /status`: songs indexed, failures, model ready, marked songs.
+- `GET /similar?song=ID&n=20&other_artists=1` · `GET /search?q=WORDS&n=20&taste=0..1`
+- `GET /taste?which=top|bottom|unsure&n=30&all=1` · `GET /explain?song=ID` · `GET /profile` · `GET /eval`
+- `POST /build` `{seeds: [ID], text, n, minutes, taste, discover, variety, per_artist,
+  per_album, bpm: [lo, hi], arc: flow|rise|fall|peak, fresh, include_seeds,
+  create, title, description, playlist}`: songs (`why`: seed / pick / discover); with
+  `create` (or `playlist`: replace that one's songs) it saves the playlist through
+  TubeGrab and records what it recommended.
+- `POST /discover` `{n, create, title, seed}`
+- `GET /changes` (marks and plays since the last snapshot) · `GET /feedback` (per
+  playlist it made: hearted / disliked / played since) · `POST /sync` (check TubeGrab now).
+
+Song ids are what `songs` prints (YouTube id, or the library path); a ref like
+`<id>:audio` also works.

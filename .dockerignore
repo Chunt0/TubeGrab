@@ -7,3 +7,6 @@ cookies.txt
 web/node_modules/
 web/dist/
 .git/
+
+# the taste service runs on agent-sandbox, not in the image
+taste/

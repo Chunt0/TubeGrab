@@ -17,6 +17,9 @@ tube.putty-ai.com behind Pangolin, which handles login: don't add app auth.
 - `web/src/`: `pages/`, `components/`, `api.ts` (every endpoint the UI calls), `store.tsx`.
 - `.claude/skills/playlist/`: the playlist skill for agents (`tg.py` + the API in `reference.md`); linked
   into `~/.claude/skills/` on agent-sandbox. Keep `reference.md` in step with API changes.
+- `taste/`: audio embeddings + taste model, a separate service on agent-sandbox
+  (GPU), not in the image. tg.py's `mix`, `similar`, `discover`… talk to it. See `taste/README.md`;
+  its tests: `cd taste && .venv/bin/python -m pytest`.
 - `web/public/sw.js`: service worker. Page loads are network-first, so a new build shows on the next load.
 - Library on disk: `Music/<Artist>/<Album (Year)>/NN - Track.m4a`,
   `Music/<Artist>/Singles/`, `Videos/<Channel>/`, `Playlists/<Playlist>/NNN - …`,

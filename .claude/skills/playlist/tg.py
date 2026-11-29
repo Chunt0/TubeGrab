@@ -18,6 +18,16 @@ changes playlists from song ids. Standard library only.
     tg.py dislike|undislike song|album|artist X…  mark or unmark (only when the user asks)
     tg.py delete ID… | --album KEY… | --artist A  delete files: shows what would go; --yes deletes
 
+  taste (the audio-embedding service on agent-sandbox; it learns from hearts, dislikes, plays):
+    tg.py similar ID [-n N] [--other-artists]     songs that sound like it
+    tg.py search "words" [-n N] [--taste 0.3]     songs whose sound matches a description
+    tg.py taste [--bottom|--unsure] [-n N]        the model's best / worst / least sure guesses
+    tg.py explain ID                              why a song scores as it does
+    tg.py profile                                 what the user tends to like / dislike, in words
+    tg.py mix [--seed ID…] [--text "…"] [options] build a playlist (tg.py mix -h)
+    tg.py discover [-n N] [--create]              songs to heart or dislike, so the model learns
+    tg.py changes | feedback | eval | taste-status   what changed, how its playlists did, accuracy
+
 Disliked songs (and the songs of disliked albums / artists) are left out of
 `songs` unless --disliked or --with-disliked asks for them.
 
@@ -32,11 +42,13 @@ import random
 import sys
 import unicodedata
 import urllib.error
+import urllib.parse
 import urllib.request
 from collections import Counter
 from datetime import datetime, timezone
 
 SERVER = os.environ.get("TUBEGRAB_URL", "http://192.168.254.10:8765").rstrip("/")
+TASTE = os.environ.get("TASTE_URL", "http://127.0.0.1:8766").rstrip("/")
 PUBLIC = os.environ.get("TUBEGRAB_PUBLIC", "https://tube.putty-ai.com").rstrip("/")
 
 
@@ -290,8 +302,16 @@ def cmd_show(a):
     say_playlist(p)
     if p.get("description"):
         print(p["description"])
+    song_notes = p.get("song_notes") or {}
     for n, f in enumerate(p.get("files") or [], 1):
-        print(f"{n}\t{f['id'] or f['name']}\t{f['artist']}\t{f['title']}\t{mmss(f['duration'])}")
+        print(f"{n}\t{f['id'] or f['name']}\t{f['artist']}\t{f['title']}\t{mmss(f['duration'])}"
+              + ("\tnote" if f["name"] in song_notes else ""))
+    if a.notes:
+        if p.get("notes"):
+            print(f"\n--- notes\n{p['notes']}")
+        for f in p.get("files") or []:
+            if f["name"] in song_notes:
+                print(f"\n--- {f['id'] or f['name']} · {f['artist']} — {f['title']}\n{song_notes[f['name']]}")
 
 
 def cmd_create(a):
@@ -314,6 +334,40 @@ def cmd_rename(a):
     if a.description is not None:
         patch["description"] = a.description
     say_playlist(call(f"/api/playlists/{a.id}", patch, "PATCH")["playlist"])
+
+
+def read_text(src):
+    return sys.stdin.read() if src == "-" else open(src, encoding="utf-8").read()
+
+
+def cmd_notes(a):
+    """Notes about the playlist (a Notes drop-down on its page, and a Notes tab while
+    its songs play) and per song (in that tab while the song plays)."""
+    patch = {}
+    if a.clear:
+        patch["notes"] = ""
+    elif a.file:
+        patch["notes"] = read_text(a.file)
+    if a.songs:
+        # one JSON object {song id: note}, or blocks: a line "## <song id>", then the note
+        text = read_text(a.songs)
+        if text.lstrip().startswith("{"):
+            given = json.loads(text)
+        else:
+            given, cur = {}, None
+            for line in text.splitlines():
+                if line.startswith("## "):
+                    cur = line[3:].split()[0]
+                    given[cur] = ""
+                elif cur:
+                    given[cur] += line + "\n"
+        names = resolve(list(given))
+        patch["song_notes"] = {n: v.strip() for n, v in zip(names, given.values())}
+    if not patch:
+        sys.exit("tg: give notes (-f FILE, - for stdin), --songs FILE, or --clear")
+    p = call(f"/api/playlists/{a.id}", patch, "PATCH")["playlist"]
+    say_playlist(p)
+    print(f"notes: {len(p.get('notes') or '')} characters · song notes: {len(p.get('song_notes') or {})}")
 
 
 def cmd_dislikes(a):
@@ -376,6 +430,135 @@ def cmd_delete(a):
     print(f"deleted {count} files")
 
 
+# ---------------------------------------------------------------- taste service
+
+def ask(path, body=None):
+    """The taste service (runs on agent-sandbox; every answer first picks up new marks)."""
+    req = urllib.request.Request(TASTE + path, data=None if body is None else json.dumps(body).encode(),
+                                 headers={"Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=600) as r:
+            return json.loads(r.read())
+    except urllib.error.HTTPError as e:
+        try:
+            msg = json.loads(e.read()).get("error")
+        except ValueError:
+            msg = None
+        sys.exit(f"tg: taste: {msg or f'HTTP {e.code}'}")
+    except urllib.error.URLError as e:
+        sys.exit(f"tg: the taste service isn't answering at {TASTE} ({e.reason}). It runs on agent-sandbox: "
+                 "systemctl --user status tubegrab-taste")
+
+
+TASTE_COLS = ["id", "artist", "album", "title", "length", "taste", "bpm", "key", "style", "mark"]
+
+
+def taste_rows(songs, extra=None):
+    head = TASTE_COLS + ([extra] if extra else [])
+    rows = [[r["id"], r["artist"], r["album"], r["title"], mmss(r["duration"]), r["taste"], r["bpm"] and round(r["bpm"]),
+             r["key"], r["style"], r["label"] or ""] + ([r.get(extra)] if extra else []) for r in songs]
+    table(head, rows)
+
+
+def cmd_similar(a):
+    out = ask(f"/similar?song={urllib.parse.quote(a.id)}&n={a.n}&other_artists={int(a.other_artists)}")
+    s = out["song"]
+    print(f"like: {s['artist']} — {s['title']} ({s['style']}, {s['bpm'] and round(s['bpm'])} bpm, {s['key']})")
+    taste_rows(out["similar"], "sim")
+
+
+def cmd_search(a):
+    taste_rows(ask(f"/search?q={urllib.parse.quote(a.words)}&n={a.n}&taste={a.taste}")["songs"], "match")
+
+
+def cmd_taste(a):
+    which = "bottom" if a.bottom else "unsure" if a.unsure else "top"
+    out = ask(f"/taste?which={which}&n={a.n}&all={int(a.all)}")
+    taste_rows(out["songs"], "unsure" if which == "unsure" else None)
+
+
+def cmd_explain(a):
+    e = ask(f"/explain?song={urllib.parse.quote(a.id)}")
+    s = e["song"]
+    print(f"{s['artist']} — {s['title']} ({s['album']})")
+    print(f"taste {e['taste']} (better than {e['taste']:.0f}% of the library) · model {e['p']} · "
+          f"near-liked {e['knn']} · unsure {e['unsure']}" + (f" · marked: {e['label']}" if e["label"] else ""))
+    print(f"sound: {', '.join(f'{n} {p}' for n, p in e['styles'])} · moods: {', '.join(n for n, _ in e['moods'])} · "
+          f"{e['bpm'] and round(e['bpm'])} bpm · {e['key']}")
+    for k, title in (("like_these", "closest liked songs"), ("unlike_these", "closest disliked songs")):
+        if e[k]:
+            print(f"\n{title}:")
+            taste_rows(e[k], "sim")
+
+
+def cmd_profile(a):
+    p = ask("/profile")
+    if not p["likes"]:
+        print("not enough marks yet (heart a few songs, albums or artists)")
+        return
+    print("leans towards:", ", ".join(f"{n} ({c:+})" for n, c in p["likes"]))
+    print("leans away from:", ", ".join(f"{n} ({c:+})" for n, c in p["dislikes"]))
+
+
+def say_made(out):
+    if out.get("playlist"):
+        p = out["playlist"]
+        print(f"{p['title']} · {p['count']} songs · {out['minutes']} min")
+        print(f"id {p['id']} · {PUBLIC}/p/{p['id']}")
+    else:
+        print(f"({len(out['songs'])} songs, {out['minutes']} min; nothing saved: add --create to make the playlist)")
+
+
+def cmd_mix(a):
+    lo_hi = [float(x) for x in a.bpm.split("-")] if a.bpm else None
+    body = {"seeds": a.seed or [], "text": a.text, "n": a.n, "minutes": a.minutes, "taste": a.taste,
+            "discover": a.discover, "variety": a.variety, "per_artist": a.per_artist, "per_album": a.per_album,
+            "bpm": lo_hi, "arc": a.arc, "fresh": a.fresh, "include_seeds": not a.no_seeds,
+            "create": a.create, "title": a.title, "description": a.description, "playlist": a.into}
+    out = ask("/build", body)
+    taste_rows(out["songs"], "why")
+    say_made(out)
+
+
+def cmd_discover(a):
+    out = ask("/discover", {"n": a.n, "create": a.create, "title": a.title, "seed": a.seed})
+    taste_rows(out["songs"], "why")
+    say_made(out)
+
+
+def cmd_changes(a):
+    out = ask("/changes")
+    if not out.get("since"):
+        print("no earlier snapshot of the marks yet")
+        return
+    print(f"between {out['since']} and {out['until']}:")
+    for k, v in out["changes"].items():
+        if k == "played":
+            print(f"  played: {len(v)} songs")
+        else:
+            print(f"  {k}: {', '.join(v[:30])}{' …' if len(v) > 30 else ''}")
+    if not out["changes"]:
+        print("  nothing")
+
+
+def cmd_feedback(a):
+    rows = ask("/feedback")["playlists"]
+    table(["playlist", "kind", "made", "songs", "hearted", "disliked", "played", "by reason"],
+          [(r["playlist"], r["kind"], r["at"][:16], r["songs"], r["hearted"], r["disliked"], r["played"],
+            "; ".join(f"{w}: {x['hearted']}♥ {x['disliked']}✗ {x['played']}▶ of {x['songs']}" for w, x in r["by_reason"].items()))
+           for r in rows])
+
+
+def cmd_eval(a):
+    for k, v in ask("/eval").items():
+        print(f"{k}: {v}")
+
+
+def cmd_taste_status(a):
+    for k, v in ask("/status").items():
+        print(f"{k}: {v}")
+
+
 def main():
     ap = argparse.ArgumentParser(prog="tg.py", description="TubeGrab library and playlists.")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -415,6 +598,7 @@ def main():
     sub.add_parser("playlists", help="your playlists").set_defaults(fn=cmd_playlists)
     sh = sub.add_parser("show", help="one playlist")
     sh.add_argument("id")
+    sh.add_argument("--notes", action="store_true", help="print the notes too")
     sh.set_defaults(fn=cmd_show)
     cr = sub.add_parser("create", help="new playlist from song ids")
     cr.add_argument("title")
@@ -431,6 +615,12 @@ def main():
     rn.add_argument("title")
     rn.add_argument("-d", "--description")
     rn.set_defaults(fn=cmd_rename)
+    no = sub.add_parser("notes", help="notes on a playlist and its songs (shown in the app)")
+    no.add_argument("id")
+    no.add_argument("-f", "--file", help="the playlist's notes (- reads stdin); replaces them")
+    no.add_argument("--songs", help='per-song notes: JSON {song id: note}, or "## <song id>" blocks (- reads stdin); merged, an empty note removes one')
+    no.add_argument("--clear", action="store_true", help="remove the playlist's notes")
+    no.set_defaults(fn=cmd_notes)
 
     sub.add_parser("dislikes", help="what the user dislikes").set_defaults(fn=cmd_dislikes)
     for name in ("dislike", "undislike"):
@@ -444,6 +634,57 @@ def main():
     de.add_argument("--artist", action="append", help="every album and single of this artist (repeat)")
     de.add_argument("--yes", action="store_true", help="really delete (only after the user agreed)")
     de.set_defaults(fn=cmd_delete)
+
+    si = sub.add_parser("similar", help="songs that sound like one (taste service)")
+    si.add_argument("id")
+    si.add_argument("-n", type=int, default=20)
+    si.add_argument("--other-artists", action="store_true", help="not the same artist")
+    si.set_defaults(fn=cmd_similar)
+    se = sub.add_parser("search", help="songs whose sound matches words (taste service)")
+    se.add_argument("words")
+    se.add_argument("-n", type=int, default=20)
+    se.add_argument("--taste", type=float, default=0.0, help="0..1: blend in the user's taste")
+    se.set_defaults(fn=cmd_search)
+    ta = sub.add_parser("taste", help="the taste model's guesses (unmarked songs)")
+    g = ta.add_mutually_exclusive_group()
+    g.add_argument("--bottom", action="store_true", help="least likely to be liked")
+    g.add_argument("--unsure", action="store_true", help="where a mark would teach it most")
+    ta.add_argument("--all", action="store_true", help="include songs already marked")
+    ta.add_argument("-n", type=int, default=30)
+    ta.set_defaults(fn=cmd_taste)
+    ex = sub.add_parser("explain", help="why a song scores as it does")
+    ex.add_argument("id")
+    ex.set_defaults(fn=cmd_explain)
+    sub.add_parser("profile", help="the user's taste in words").set_defaults(fn=cmd_profile)
+    mx = sub.add_parser("mix", help="build a playlist with the taste model")
+    mx.add_argument("--seed", action="append", metavar="ID", help="start from / sound like this song (repeat)")
+    mx.add_argument("--text", help="what it should sound like, in words")
+    mx.add_argument("-n", type=int, default=20, help="songs (default 20)")
+    mx.add_argument("--minutes", type=float, help="length instead of a song count")
+    mx.add_argument("--taste", type=float, default=0.5, help="0..1: relevance vs the user's taste (default 0.5)")
+    mx.add_argument("--discover", type=float, default=0.15, help="share of songs the model is unsure of (default 0.15)")
+    mx.add_argument("--variety", type=float, default=0.3, help="push songs apart (default 0.3)")
+    mx.add_argument("--per-artist", type=int, default=2)
+    mx.add_argument("--per-album", type=int, default=2)
+    mx.add_argument("--bpm", help="tempo range, e.g. 90-120 (half / double time counts)")
+    mx.add_argument("--arc", choices=["flow", "rise", "fall", "peak"], default="flow", help="energy over the playlist")
+    mx.add_argument("--fresh", action="store_true", help="nothing it recommended before")
+    mx.add_argument("--no-seeds", action="store_true", help="leave the seed songs out")
+    mx.add_argument("--create", action="store_true", help="save it as a playlist")
+    mx.add_argument("--title")
+    mx.add_argument("-d", "--description")
+    mx.add_argument("--into", metavar="PLAYLIST_ID", help="replace this playlist's songs instead")
+    mx.set_defaults(fn=cmd_mix)
+    di = sub.add_parser("discover", help="songs to heart or dislike, so the model learns")
+    di.add_argument("-n", type=int, default=20)
+    di.add_argument("--create", action="store_true")
+    di.add_argument("--title")
+    di.add_argument("--seed", type=int, help="vary the picks")
+    di.set_defaults(fn=cmd_discover)
+    sub.add_parser("changes", help="marks and plays since the last snapshot").set_defaults(fn=cmd_changes)
+    sub.add_parser("feedback", help="how the playlists it made were received").set_defaults(fn=cmd_feedback)
+    sub.add_parser("eval", help="how well the model predicts held-out artists").set_defaults(fn=cmd_eval)
+    sub.add_parser("taste-status", help="the taste service's index and model").set_defaults(fn=cmd_taste_status)
 
     a, extra = ap.parse_known_args()   # (ids may come after -d too: create "T" -d "D" ID…)
     if extra and hasattr(a, "ids") and not any(x.startswith("-") and x != "-" for x in extra):

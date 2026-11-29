@@ -1,6 +1,6 @@
 ---
 name: playlist
-description: Make or change playlists from the user's TubeGrab music library (their self-hosted YouTube/SoundCloud library on the NAS). Use when they ask for a playlist, a mix, "songs for …", "something like …", a playlist from their favorites or most played, or to add to / reorder / rename one of their playlists. Also for questions about what's in their music library (genres, artists, what they play most, what they dislike), and for clearing out songs or albums they disliked.
+description: Make or change playlists from the user's TubeGrab music library (their self-hosted YouTube/SoundCloud library on the NAS). Use when they ask for a playlist, a mix, "songs for …", "something like …", a playlist from their favorites or most played, or to add to / reorder / rename one of their playlists. Also for questions about what's in their music library (genres, artists, what they play most, what they dislike), and for clearing out songs or albums they disliked, and for learning their taste: songs that sound like another, music described in words, discovery playlists to rate, what the taste model thinks they'll like.
 ---
 
 # Playlists from the TubeGrab library
@@ -52,9 +52,79 @@ $TG songs -h              # every filter
 - **Title and description:** short and plain; the description says what it is
   ("90s alternative, loud to quiet"), not how it was made.
 - Don't change or rename the user's existing playlists unless asked.
+
+## Notes on a playlist
+
+A playlist can carry notes for the listener: the playlist's own (a Notes drop-down
+on its page) and one per song (a Notes tab in the player while that song plays from
+the playlist, with the playlist's notes under it). Empty notes show nothing.
+
+```sh
+$TG notes ID -f notes.md          # the playlist's notes (replaces them; - reads stdin)
+$TG notes ID --songs songs.md     # per song: "## <song id>" then the note; merged
+$TG show ID --notes               # read them back
+```
+
+Write them for the playlists you make, unless the user says not to. They're read
+while listening, so keep them short and worth reading:
+
+- **The playlist:** what ties it together and where it sits in the library (for
+  `mix`/embedding-built lists, the region of sound it comes from, in plain words),
+  what the taste model expects (high or low, and that marks on low-scoring songs
+  teach it the most), a few lines on the scene, era or artists.
+- **Each song (2–4 short lines):** something about the artist, the record or the
+  players that's worth knowing (who, where, when, a sample or a story); then what
+  the model thinks: `taste 87/100`, and what it's close to among their liked songs
+  (`$TG explain ID` gives the score, styles, tempo and key, and the closest liked
+  and disliked songs).
+- Only facts you're sure of. If unsure about a detail, leave it out rather than guess.
+- `**bold**` for a name or two, `## ` headings and `- ` lists in the playlist's notes.
+  No headings inside a song note.
 - **Dislikes:** `songs` already leaves out disliked songs and the songs of
   disliked albums and artists. Don't add them back (`--with-disliked`) unless
   asked, and steer away from what's close to them.
+
+## The taste model (audio embeddings)
+
+On agent-sandbox a service has listened to every song (CLAP, MERT and
+Essentia's Discogs models) and learns the user's taste from their hearts,
+dislikes and plays. Every `tg.py` taste command first picks up new marks and
+retrains, so the model is always current; new albums are embedded minutes
+after they download. The user's goal: sort through a big library and find
+what they actually like, by marking songs as they listen.
+
+```sh
+$TG mix --seed ID --minutes 60 --create --title "…"   # sounds like a song, shaped by taste
+$TG mix --text "slow, warm, mostly acoustic" -n 20     # a description of the sound
+$TG mix --arc rise --bpm 120-135 …                     # energy over the playlist, tempo range
+$TG similar ID --other-artists                         # songs that sound like this one
+$TG search "dark synth with a driving beat"            # the sound, described in words
+$TG taste / --unsure / --bottom                        # its guesses about unmarked songs
+$TG explain ID · $TG profile                           # why; what the user leans towards
+$TG discover -n 20 --create                            # songs to rate, so it learns
+$TG changes · $TG feedback · $TG eval                  # new marks; how its playlists did; accuracy
+```
+
+- **For a playlist request, prefer `mix`** over picking from `songs` by hand: it
+  scores by sound and taste, keeps artists and albums varied, leaves out dislikes,
+  mixes in a few songs the model is unsure of (`why` = `discover`: that's how it
+  learns), and orders songs so tempo, key and sound flow. Without `--create` it
+  only prints the list: look it over, rerun with other options, then save it.
+  Seeds can come from `songs`, `similar` or what the user named.
+- **`--taste`** (0–1, default 0.5) weighs taste against the seeds or text: lower
+  for "exactly like this song", higher for "what I'll like". `--fresh` avoids songs
+  it recommended before.
+- **When they want help sorting the library**, make a `discover` playlist
+  ("Discover · <date>") and tell them to heart or broken-heart songs as they listen.
+  Next time, run `changes` and `feedback` first and say briefly what it learned.
+- **`taste`** is 0–100: better than that share of the library. `mark` shows why a
+  song counts as liked or disliked (heart, album heart, artist heart, played 3×…).
+- **Text search** works best with plain words about the sound (instruments,
+  mood, tempo, genre). It's rough: check results with what you know.
+- Mention `eval` numbers only if asked; they are noisy while there are few marks.
+- `the taste service isn't answering`: it runs only on agent-sandbox
+  (`systemctl --user status tubegrab-taste`). Everything else in this skill works
+  without it.
 
 ## Dislikes and deleting
 
