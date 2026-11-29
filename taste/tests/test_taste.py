@@ -327,3 +327,21 @@ def test_discovery_picks_in_a_mix_fit_the_seed(tmp_path):
     picks = select(sp, t, Request(seeds=[seed], n=12, discover=0.5, per_artist=4, per_album=4), np.zeros(sp.n, bool))
     found = [i for i, why in picks if why == "discover"]
     assert found and all(sp.artist[i].startswith("Artist 1-") for i in found)   # the seed's own cluster
+
+
+def test_only_audio_is_listened_to(monkeypatch):
+    # The index lists the Music section, and a video can be moved into Music: it must
+    # never be embedded. Asked for by kind, and checked again in case a server ignores it.
+    from taste import tubegrab
+    files = [{"name": "Music/A/B (2000)/01 - Song.m4a", "id": "s1", "kind": "audio", "plays": 3, "mtime": 1.0},
+             {"name": "Music/A/Singles/Live at the Hall.mp4", "id": "v1", "kind": "video", "plays": 9, "mtime": 2.0}]
+    asked = []
+
+    def call(path, *a, **k):
+        asked.append(path)
+        return {"files": files, "total": len(files)}
+    monkeypatch.setattr(tubegrab, "call", call)
+    assert [f["name"] for f in tubegrab.songs()] == [files[0]["name"]]
+    assert tubegrab.plays() == {"s1:audio": 3}
+    tubegrab.newest()
+    assert asked and all("section=Music&kind=audio" in p for p in asked)

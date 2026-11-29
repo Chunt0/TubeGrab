@@ -36,12 +36,16 @@ def ref_of(f: dict) -> str:
     return f"{f['id']}:{f['kind']}" if f.get("id") else f"path:{f['name']}"
 
 
+# Only audio is ever listened to: a video moved into Music stays out of the index.
+MUSIC = "section=Music&kind=audio"
+
+
 def songs() -> list[dict]:
-    """Every file in the Music section, with plays and the fields the index needs."""
+    """Every audio file in the Music section, with plays and the fields the index needs."""
     out, offset = [], 0
     while True:
-        page = call(f"/api/files?section=Music&sort=artist&limit=2000&offset={offset}")
-        out += page["files"]
+        page = call(f"/api/files?{MUSIC}&sort=artist&limit=2000&offset={offset}")
+        out += [f for f in page["files"] if f.get("kind") == "audio"]   # even if a server ignored kind=
         offset += len(page["files"])
         if not page["files"] or offset >= page["total"]:
             break
@@ -115,8 +119,10 @@ def plays() -> dict[str, int]:
     """{ref: plays} for every played song (most played first, so this stops early)."""
     out, offset = {}, 0
     while True:
-        page = call(f"/api/files?section=Music&sort=plays&limit=500&offset={offset}")
+        page = call(f"/api/files?{MUSIC}&sort=plays&limit=500&offset={offset}")
         for f in page["files"]:
+            if f.get("kind") != "audio":
+                continue
             if not f.get("plays"):
                 return out
             out[ref_of(f)] = f["plays"]
@@ -127,5 +133,5 @@ def plays() -> dict[str, int]:
 
 def newest() -> tuple[int, float]:
     """(songs, newest file's mtime): a cheap "did anything arrive or go?" check."""
-    page = call("/api/files?section=Music&sort=new&limit=1")
+    page = call(f"/api/files?{MUSIC}&sort=new&limit=1")
     return page["total"], (page["files"][0]["mtime"] if page["files"] else 0.0)
