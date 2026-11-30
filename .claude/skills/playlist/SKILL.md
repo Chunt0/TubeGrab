@@ -83,7 +83,9 @@ while listening, so keep them short and worth reading:
   No headings inside a song note.
 - **Dislikes:** `songs` already leaves out disliked songs and the songs of
   disliked albums and artists. Don't add them back (`--with-disliked`) unless
-  asked, and steer away from what's close to them.
+  asked. A dislike rules out only what was marked: a disliked song says
+  nothing against its artist or album, so keep choosing their other songs.
+  Steer away only from songs that sound like a disliked one.
 
 ## The taste model (audio embeddings)
 
