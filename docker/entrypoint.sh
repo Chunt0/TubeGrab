@@ -18,10 +18,6 @@ chown "$PUID:$PGID" "$TUBEGRAB_DOWNLOADS" 2>/dev/null || true
 chown -R "$PUID:$PGID" "$TUBEGRAB_DOWNLOADS/.meta" 2>/dev/null || true
 umask 002
 
-echo "[tubegrab] serving on :$TUBEGRAB_PORT as uid=$PUID gid=$PGID, library at $TUBEGRAB_DOWNLOADS"
-# one worker: jobs live in memory; threads serve streams + API concurrently
-exec setpriv --reuid="$PUID" --regid="$PGID" --clear-groups \
-    gunicorn app:app \
-        --bind "0.0.0.0:$TUBEGRAB_PORT" \
-        --workers 1 --threads 64 --timeout 0 \
-        --access-logfile - --error-logfile -
+echo "[tubegrab] starting as uid=$PUID gid=$PGID"
+# The Go server (server/); it runs Python only for downloads and reorganising.
+exec setpriv --reuid="$PUID" --regid="$PGID" --clear-groups /usr/local/bin/tubegrab

@@ -135,10 +135,11 @@ func MakeOut(ctx context.Context, p *config.Paths, d *sql.DB, id string, pl *Pla
 	out := &Out{ID: id, Title: title, Description: pl.Description, Items: []string{}, Created: pl.Created,
 		Updated: pl.Updated, Count: len(files), Mosaic: []*Tile{}}
 	seen := map[string]bool{}
+	var durations []float64
 	for _, f := range files {
 		out.Items = append(out.Items, f.Name)
 		if f.Duration != nil {
-			out.Duration += *f.Duration
+			durations = append(durations, *f.Duration)
 		}
 		k := f.Name // one tile per album (its tracks share the art), every video its own
 		if f.Section == "Music" && f.Collection != "" {
@@ -149,6 +150,7 @@ func MakeOut(ctx context.Context, p *config.Paths, d *sql.DB, id string, pl *Pla
 			out.Mosaic = append(out.Mosaic, tile(f))
 		}
 	}
+	out.Duration = meta.Sum(durations) // (as Python's sum())
 	if pl.Cover != nil {
 		if pl.Cover.Item != "" {
 			if n := Resolve(p, pl.Cover.Item, idx); n != "" {

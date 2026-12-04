@@ -10,3 +10,7 @@ web/dist/
 
 # the taste service runs on agent-sandbox, not in the image
 taste/
+
+# Go server: build output and the parity check (not part of the image)
+server/tubegrab
+server/parity/

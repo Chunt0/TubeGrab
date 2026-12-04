@@ -150,14 +150,16 @@ func collectionData(tx *sql.Tx, p *config.Paths, key string, folders map[string]
 	c.URL = extra["url"]
 	c.Count = len(ms)
 	c.Updated = pyNum{ms[0].mtime, true}
+	var durations []float64
 	for _, m := range ms {
 		c.Size += m.size
 		if m.duration != nil && *m.duration != 0 { // (Python: sum(d or 0) — an int until a real duration)
-			c.Duration.f += *m.duration
+			durations = append(durations, *m.duration)
 			c.Duration.isFloat = true
 		}
 		c.Updated.f = math.Max(c.Updated.f, m.mtime)
 	}
+	c.Duration.f = meta.Sum(durations)
 	c.First = ms[0].name
 	c.Genres = extra["genres"]
 	if !meta.Truthy(c.Genres) {

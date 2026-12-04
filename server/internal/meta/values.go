@@ -3,6 +3,7 @@ package meta
 import (
 	"bytes"
 	"encoding/json"
+	"math"
 	"os"
 	"strconv"
 	"strings"
@@ -110,4 +111,25 @@ func Or(vs ...any) any {
 		return vs[len(vs)-1]
 	}
 	return nil
+}
+
+// Sum adds floats as Python 3.12's sum() does: Neumaier's compensated
+// summation, the compensation added at the end. A plain loop can differ in
+// the last bits (3711.7 vs 3711.7000000000007), and the indexer's records are
+// compared as text with Python's.
+func Sum(xs []float64) float64 {
+	total, c := 0.0, 0.0
+	for _, x := range xs {
+		t := total + x
+		if math.Abs(total) >= math.Abs(x) {
+			c += (total - t) + x
+		} else {
+			c += (x - t) + total
+		}
+		total = t
+	}
+	if c != 0 && !math.IsInf(c, 0) && !math.IsNaN(c) {
+		total += c
+	}
+	return total
 }

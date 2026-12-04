@@ -8,7 +8,19 @@ RUN bun install --frozen-lockfile
 COPY web/ ./
 RUN bun run build
 
-# ---- 2. runtime: Python + yt-dlp + ffmpeg + bun ----------------------------
+# ---- 2. the Go server --------------------------------------------------------
+FROM golang:1.27-alpine AS server
+WORKDIR /src
+ENV CGO_ENABLED=0 GOFLAGS=-trimpath
+COPY server/go.mod server/go.sum ./
+# The dependencies (pure-Go SQLite is a big compile: ~800 MB, minutes on the
+# NAS) get their own layer, rebuilt only when go.mod changes. -p 1: one
+# compile at a time, so the NAS's 2 GB are enough.
+RUN go mod download && go build -p 1 modernc.org/sqlite golang.org/x/text/cases golang.org/x/text/unicode/norm
+COPY server/ ./
+RUN go build -p 1 -ldflags="-s -w" -o /tubegrab ./cmd/tubegrab
+
+# ---- 3. runtime: the Go server; Python + yt-dlp + ffmpeg + bun for its helpers
 FROM python:3.12-slim
 
 RUN apt-get update \
@@ -20,14 +32,20 @@ COPY --from=web /usr/local/bin/bun /usr/local/bin/bun
 
 WORKDIR /app
 COPY requirements.txt ./
-RUN pip install --no-cache-dir -r requirements.txt gunicorn
+RUN pip install --no-cache-dir -r requirements.txt
 
-COPY app.py docker/entrypoint.sh ./
+# The server is Go; Python runs only as its short-lived helpers: downloads
+# (python -m tubegrab.worker) and reorganising by the filing rules
+# (python -m tubegrab.tools).
+COPY --from=server /tubegrab /usr/local/bin/tubegrab
+COPY docker/entrypoint.sh ./
 COPY tubegrab ./tubegrab
 COPY static ./static
 COPY --from=web /web/dist ./web/dist
 
 ENV TUBEGRAB_DOWNLOADS=/downloads \
+    TUBEGRAB_BASE=/app \
+    TUBEGRAB_PYTHON=/usr/local/bin/python \
     TUBEGRAB_COOKIES=/config/cookies.txt \
     TUBEGRAB_PORT=8765 \
     PUID=1026 \

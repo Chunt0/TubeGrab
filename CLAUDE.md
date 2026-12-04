@@ -1,14 +1,19 @@
 # TubeGrab
 
-Self-hosted YouTube (and SoundCloud) library around yt-dlp. Flask + gunicorn
-backend, React 19 / Vite / Tailwind v4 / TypeScript UI built with bun. Runs in
+Self-hosted YouTube (and SoundCloud) library around yt-dlp. A Go server
+(`server/`) with short-lived Python helpers for downloads and the filing rules,
+React 19 / Vite / Tailwind v4 / TypeScript UI built with bun. Runs in
 Docker on a Synology DS223 (aarch64, 2 GB RAM, not upgradable). Public at
 tube.putty-ai.com behind Pangolin, which handles login: don't add app auth.
 
 ## Layout
 
-- `app.py`: entry point only (`gunicorn app:app`, `./run.sh`); starts the background threads.
-- `tubegrab/`: the backend. The module map and its layers are in
+- `server/`: the Go server the image runs (details below). The Flask app (`app.py`,
+  `tubegrab/api/`, `tubegrab/server.py`) is no longer deployed: it is the reference the
+  parity check compares the Go server with, `./run.sh` still runs it locally, and
+  `tubegrab/tools.py` answers moves, collection edits and lyrics lookups through its routes.
+  A change to an API route goes into both, and into the parity check.
+- `tubegrab/`: the Python side. The module map and its layers are in
   `tubegrab/__init__.py`. A module imports only from modules above it on that
   map (`tests/test_layers.py` enforces this). The two upward calls are deferred
   imports inside functions; add one only for a real callback, never to dodge
@@ -22,9 +27,7 @@ tube.putty-ai.com behind Pangolin, which handles login: don't add app auth.
 - `web/src/`: `pages/`, `components/`, `api.ts` (every endpoint the UI calls), `store.tsx`.
 - `.claude/skills/playlist/`: the playlist skill for agents (`tg.py` + the API in `reference.md`); linked
   into `~/.claude/skills/` on agent-sandbox. Keep `reference.md` in step with API changes.
-- `server/`: the Go server that is replacing the Flask one, area by area (it isn't deployed
-  yet; the plan: Go serves everything, Python only runs `tubegrab/worker.py` for downloads).
-  `server/internal/` mirrors the Python layers; `server/internal/doc.go` holds the map and
+- `server/internal/` mirrors the Python layers; `server/internal/doc.go` holds the map and
   `layers_test.go` enforces it. Routes must answer exactly as the Python ones do. Its lock
   (`config.SharedLock`) flocks the same `.meta` files the Python workers lock.
   What stays in Python, run by the Go server as short-lived child processes: downloads
