@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# TubeGrab — bootstrap the Python venv + React UI on first run, then start the server.
-#   ./run.sh          build UI if needed, serve everything on :8765
-#   ./run.sh --dev    Flask on :8765 + Vite hot-reload UI on :5173
+# TubeGrab locally: the Go server (server/), with the Python helpers it runs for
+# downloads and reorganising (.venv), and the React UI.
+#   ./run.sh          build the UI if needed, serve everything on :8765
+#   ./run.sh --dev    the server on :8765 + Vite hot-reload UI on :5173
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -9,14 +10,19 @@ if [ ! -d .venv ]; then
     echo "Creating virtual environment…"
     python3 -m venv .venv
 fi
-. .venv/bin/activate
-pip install -q -r requirements.txt
+.venv/bin/pip install -q -r requirements.txt
 
+GO=$(command -v go || echo "$HOME/.local/go/bin/go")
+[ -x "$GO" ] || { echo "Go is required: https://go.dev/dl" >&2; exit 1; }
 command -v bun >/dev/null || { echo "bun is required: https://bun.sh" >&2; exit 1; }
 ( cd web && bun install --silent )
 
+mkdir -p server/bin
+( cd server && "$GO" build -o bin/tubegrab ./cmd/tubegrab )
+export TUBEGRAB_BASE="$PWD"
+
 if [ "${1:-}" = "--dev" ]; then
-    python app.py &
+    server/bin/tubegrab &
     trap 'kill $! 2>/dev/null' EXIT
     echo "Dev UI → http://127.0.0.1:5173  (API on :8765)"
     cd web && bun run dev
@@ -30,4 +36,4 @@ if [ ! -f web/dist/index.html ] || [ -n "$(find web/src web/index.html web/vite.
 fi
 
 echo "Starting TubeGrab → http://127.0.0.1:${TUBEGRAB_PORT:-8765}"
-exec python app.py "$@"
+exec server/bin/tubegrab "$@"

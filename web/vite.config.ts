@@ -2,7 +2,7 @@ import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 
-// Dev: `bun run dev` on :5173, proxying the Flask API on :8765.
+// Dev: `bun run dev` on :5173, proxying the Go server on :8765.
 // Prod: `bun run build` → dist/, which Flask serves directly.
 const backend = process.env.TUBEGRAB_BACKEND ?? "http://127.0.0.1:8765";
 

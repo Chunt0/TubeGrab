@@ -1,30 +1,22 @@
-"""TubeGrab: a self-hosted YouTube library around yt-dlp.
+"""TubeGrab's Python side: the helpers the Go server (server/) runs as child
+processes. Downloads (worker: yt-dlp) and reorganising by the filing rules
+(tools: where things go, which album a playlist is, writing tags).
 
 Modules, lowest layer first (a module imports only from those above it in this
-list; the two exceptions are deferred imports, marked where they are made):
+list; tests/test_layers.py checks it):
 
-    config        paths, formats, shared locks
-    events        change notifications for /api/events
+    config        paths, formats, the locks shared with the Go server
     meta          the .meta store: index.json, folders.json, per-video metadata
     naming        where a download goes (_plan), safe names, track titles
     files         safe library paths, ffprobe, collection kinds
-    db            the SQLite library index: schema, connection, row output
-    httputil      cached JSON answers
-    images        thumbnails, covers, placeholder colours
-    transcripts   captions → timed text
+    db            the library index, read only (the Go server keeps it)
+    images        square covers, covers embedded in songs, uploaded pictures
     lyrics        LRCLIB lookups
     albums        recognising fan-upload playlists as albums (MusicBrainz)
     genres        album and artist genres (MusicBrainz)
-    playlists     your playlists
-    favorites     hearted and disliked artists, albums and songs
-    index         the background indexer
+    playlists     your playlists, as downloads add to them
+    moves         Music ⇄ Videos, collection edits
+    maintenance   tidying the music library, older layouts, backfills
     worker        one download, in a child process (yt-dlp)
-    tools         reorganising by the filing rules, in a child process (for the Go server)
-    jobs          downloads: the queue, a worker process per job, status
-    moves         Music ⇄ Videos
-    maintenance   startup and after-download housekeeping
-    api/          Flask routes, one blueprint per area
-    server        the Flask app, the built UI, background threads
-
-app.py (next to this package) is the entry point: gunicorn app:app, or ./run.sh.
+    tools         everything else by the filing rules, in a child process
 """

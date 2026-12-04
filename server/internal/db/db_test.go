@@ -1,6 +1,8 @@
 package db
 
 import (
+	"context"
+	"database/sql"
 	"os"
 	"path/filepath"
 	"testing"
@@ -105,5 +107,36 @@ func TestAnOldSchemaIsRebuiltAndVersion2OnlyGetsNewSearchText(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(p.Meta, "library.db")); err != nil {
 		t.Error(err)
+	}
+}
+
+// Every connection in the pool gets a small private page cache and reads through
+// a shared memory map: a private copy of the index per connection (as Python's
+// per-thread connections had) took 600 MB on the 2 GB NAS.
+func TestConnectionsShareOnePageCache(t *testing.T) {
+	p := library(t)
+	d, err := Open(p.DB)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+	Init(d, p)
+	d.SetMaxIdleConns(3)
+	var conns []*sql.Conn
+	for i := 0; i < 3; i++ {
+		c, err := d.Conn(context.Background())
+		if err != nil {
+			t.Fatal(err)
+		}
+		conns = append(conns, c)
+		var cache, mmap int64
+		c.QueryRowContext(context.Background(), "PRAGMA cache_size").Scan(&cache)
+		c.QueryRowContext(context.Background(), "PRAGMA mmap_size").Scan(&mmap)
+		if cache < -2000 || cache >= 0 || mmap < 64<<20 {
+			t.Errorf("connection %d: cache_size %d, mmap_size %d", i, cache, mmap)
+		}
+	}
+	for _, c := range conns {
+		c.Close()
 	}
 }

@@ -1,6 +1,6 @@
 """Library paths and what is in a file: safe path resolution (nothing outside
-the library is ever served), titles from file names, ffprobe, poster frames,
-collection kinds from folder paths."""
+the library is ever touched), titles from file names, ffprobe, collection kinds
+from folder paths."""
 
 import json
 import os
@@ -35,22 +35,6 @@ def _display_title(name: str) -> str:
     stem = Path(name).stem
     stem = re.sub(r"\s*\[[A-Za-z0-9_-]{11}\]$", "", stem) or stem
     return INDEX_PREFIX_RE.sub("", stem)
-
-
-def _generate_thumb(path: Path, out: Path) -> None:
-    """Grab a frame with ffmpeg; try 1s in, fall back to the first frame."""
-    for seek in ("1", "0"):
-        try:
-            subprocess.run(
-                ["ffmpeg", "-hide_banner", "-loglevel", "error", "-ss", seek,
-                 "-i", str(path), "-frames:v", "1", "-vf", "scale=640:-2",
-                 "-q:v", "4", "-y", str(out)],
-                timeout=30, check=True,
-            )
-            if out.exists() and out.stat().st_size > 0:
-                return
-        except Exception:
-            continue  # noqa: S110 — fall through to the placeholder
 
 
 # ffprobe is slow on a NAS CPU. The library index keeps each file's duration and
@@ -107,11 +91,3 @@ def _collection_info(key: str) -> dict:
     else:
         info["kind"] = "folder"
     return info
-
-
-def _clean_chapters(meta: dict) -> list[dict] | None:
-    """Real chapters only (not the single 'whole video' one cutting sponsors leaves)."""
-    ch = meta.get("chapters") or []
-    if len(ch) < 2 or all(c.get("title") == meta.get("title") for c in ch):
-        return None
-    return [{"start": round(c.get("start_time") or 0, 2), "title": c.get("title") or ""} for c in ch]

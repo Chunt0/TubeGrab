@@ -3,7 +3,6 @@ refiling playlist songs into albums, merging artist/album spellings, and
 backfilling captions, chapters and lyrics."""
 
 import shutil
-import threading
 from pathlib import Path
 
 from .config import (
@@ -15,11 +14,8 @@ from .meta import (
     _note_folder, _prune_empty_dirs, _rel, _retag, _unique, _video_id, _write_json, _write_meta,
 )
 from .naming import _clean, _fold, _meta_extra, _plan, _track_title
-from .images import _crop_square, _embed_cover, warm_thumbs
-from .lyrics import backfill_lyrics
+from .images import _crop_square, _embed_cover
 from .albums import _album_cover, _identify_album
-from .genres import backfill_genres
-from .index import _indexer
 
 
 def _legacy_files() -> list[Path]:
@@ -302,16 +298,3 @@ def backfill_extras() -> None:
                 print(f"[tubegrab]   {vid}: {exc}")
                 continue
             _write_meta({"id": vid, "chapters": info.get("chapters")}, {"extras": 1})
-
-
-def _startup() -> None:
-    migrate_legacy()
-    tidy_music()
-    try:
-        backfill_extras()
-    except Exception as exc:  # noqa: BLE001
-        print(f"[tubegrab] backfill failed: {exc}")
-    backfill_lyrics()
-    _indexer.ready.wait()
-    threading.Thread(target=backfill_genres, daemon=True, name="genres").start()
-    warm_thumbs()

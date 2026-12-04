@@ -25,9 +25,8 @@ import os
 import sys
 import threading
 
-from . import events
+from . import meta
 from .config import DOWNLOAD_DIR
-from .index import _indexer
 
 
 def offline() -> None:
@@ -44,10 +43,8 @@ def offline() -> None:
 def report_to(send) -> None:
     """Changes go to the server: the library index and the events clients watch
     live there, not here."""
-    _indexer.kick = lambda **changes: send({"kick": changes}) or 0
-    _indexer.flush = lambda timeout=8: None     # (the server flushes once the answer is back)
-    _indexer.ready.set()                        # its index is current: look things up there
-    events._publish_raw = lambda kind, payload: send({"lib": 1}) if kind == "lib" else None
+    meta._on_change = lambda **changes: send({"kick": changes})
+    meta._on_lib = lambda: send({"lib": 1})
 
 
 def _answer(send, result: tuple[int, dict]) -> None:

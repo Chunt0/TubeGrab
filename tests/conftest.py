@@ -1,7 +1,9 @@
-"""Shared setup: the app is imported against a throwaway library folder (its
-background threads only start from app.py) with every network call blocked."""
+"""Shared setup: the Python helpers run against a throwaway library folder with
+every network call blocked."""
+import json
 import os
 import shutil
+import sqlite3
 import sys
 import tempfile
 from pathlib import Path
@@ -12,7 +14,7 @@ LIB = Path(tempfile.mkdtemp(prefix="tubegrab-test-"))
 os.environ["TUBEGRAB_DOWNLOADS"] = str(LIB)
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from tubegrab import config, db, index, meta, server  # noqa: E402
+from tubegrab import config, db, meta  # noqa: E402
 
 
 def patch(monkeypatch, name: str, value) -> None:
@@ -42,9 +44,6 @@ def lib(monkeypatch):
     for d in (config.META_DIR, config.THUMBS_DIR, config.PL_COVERS_DIR, config.COVERS_DIR, config.SMALL_DIR):
         d.mkdir(parents=True, exist_ok=True)
     meta._last_json.clear()
-    db._db_init()
-    index._indexer.known = {}
-    index._indexer.ready.clear()
     config._jobs.clear()
 
     def offline(*a, **k):
@@ -54,19 +53,9 @@ def lib(monkeypatch):
     patch(monkeypatch, "_lrclib", offline)
     patch(monkeypatch, "_fetch_lyrics_bg", lambda path: None)
     patch(monkeypatch, "_album_cover", lambda key, album: None)
-    monkeypatch.setattr(index._indexer, "flush", lambda timeout=8: None)
+    monkeypatch.setattr(meta, "_on_change", meta._on_change)   # (a helper's hooks, put back after each test)
+    monkeypatch.setattr(meta, "_on_lib", meta._on_lib)
     return LIB
-
-
-@pytest.fixture
-def client():
-    return server.app.test_client()
-
-
-def reindex() -> None:
-    """What the indexer thread does after a change, done here and now."""
-    index._indexer.walk = index._indexer.verify = True
-    index._indexer.sync()
 
 
 def add_file(rel: str, vid: str | None = None, **info) -> Path:
@@ -78,3 +67,16 @@ def add_file(rel: str, vid: str | None = None, **info) -> Path:
         meta._index_set(vid, meta._kind(path), rel)
         meta._write_meta({"id": vid, **info})
     return path
+
+
+def index(files=(), collections=()) -> None:
+    """The library index as the Go server keeps it, with what the helpers read:
+    files [(name, vid, kind)] and collections [(key, section, data)]."""
+    con = sqlite3.connect(db.DB_FILE)
+    con.execute("CREATE TABLE IF NOT EXISTS files(name TEXT PRIMARY KEY, vid TEXT, kind TEXT)")
+    con.execute("CREATE TABLE IF NOT EXISTS collections(key TEXT PRIMARY KEY, section TEXT, data TEXT)")
+    con.executemany("INSERT OR REPLACE INTO files VALUES(?,?,?)", files)
+    con.executemany("INSERT OR REPLACE INTO collections VALUES(?,?,?)",
+                    [(k, s, json.dumps(d)) for k, s, d in collections])
+    con.commit()
+    con.close()

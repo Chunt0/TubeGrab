@@ -1,15 +1,18 @@
-"""bin/grab, the command-line client, against the real routes (no server, no downloads)."""
+"""bin/grab, the command-line client, against a stand-in for the server's two
+download routes (no server, no downloads)."""
 import importlib.machinery
 import importlib.util
 import http.client
 import io
+import itertools
+import json
 import urllib.error
 import urllib.request
 from pathlib import Path
 
 import pytest
 
-from conftest import patch
+from tubegrab import config
 
 _path = Path(__file__).resolve().parent.parent / "bin" / "grab"
 _loader = importlib.machinery.SourceFileLoader("grab", str(_path))
@@ -23,11 +26,15 @@ class TTY(io.StringIO):
         return True
 
 
+ALIASES = {k: "video" for k in ("best", "2160p", "1080p", "720p", "480p")}
+
+
 @pytest.fixture
-def server(client, monkeypatch):
-    """urlopen answered by the Flask app; jobs are recorded, not run."""
-    started = []
-    patch(monkeypatch, "_run_job", lambda *a: started.append(a))
+def server(monkeypatch):
+    """urlopen answered as the Go server answers POST /api/download and GET
+    /api/jobs (server/internal/api/downloads.go); jobs are recorded in
+    config._jobs and the list returned, not run."""
+    started, ids = [], itertools.count(1)
 
     class Resp(io.BytesIO):
         def __enter__(self):
@@ -36,12 +43,35 @@ def server(client, monkeypatch):
         def __exit__(self, *a):
             pass
 
+    def answer(method, path, data):
+        if method == "GET" and path == "/api/jobs":
+            jobs = sorted(config._jobs.values(), key=lambda j: j["created_at"], reverse=True)
+            return 200, {"jobs": jobs}
+        if method == "POST" and path == "/api/download":
+            url = (data.get("url") or "").strip()
+            fmt = ALIASES.get(data.get("format") or "audio", data.get("format") or "audio")
+            if not url:
+                return 400, {"error": "A URL is required."}
+            if not url.lower().startswith(("http://", "https://")):
+                return 400, {"error": "URL must start with http:// or https://"}
+            if fmt not in ("video", "audio"):
+                return 400, {"error": "Unknown format."}
+            n = next(ids)
+            job = {"id": f"job{n}", "url": url, "format": fmt, "playlist": bool(data.get("playlist", True)),
+                   "status": "queued", "title": None, "error": None, "files": [], "entry_count": None,
+                   "created_at": f"2026-01-01T00:00:{n:02d}+00:00", "finished_at": None}
+            config._jobs[job["id"]] = job
+            started.append((job["id"], url, fmt, job["playlist"]))
+            return 200, {"job": job}
+        return 404, {"error": "Not found."}
+
     def urlopen(req, timeout=None):
         path = req.full_url.split("8765", 1)[1]
-        r = client.open(path, method=req.get_method(), data=req.data, content_type="application/json")
-        if r.status_code >= 400:
-            raise urllib.error.HTTPError(req.full_url, r.status_code, "", {}, io.BytesIO(r.data))
-        return Resp(r.data)
+        status, body = answer(req.get_method(), path, json.loads(req.data or b"{}"))
+        raw = json.dumps(body).encode()
+        if status >= 400:
+            raise urllib.error.HTTPError(req.full_url, status, "", {}, io.BytesIO(raw))
+        return Resp(raw)
 
     monkeypatch.setattr(urllib.request, "urlopen", urlopen)
     return started
@@ -103,7 +133,6 @@ def test_unreachable_server(monkeypatch):
 
 
 def test_wait_reports_each_job(server, monkeypatch):
-    from tubegrab import config
     monkeypatch.setattr(grab, "_sleep", lambda s: None)
     real_call = grab.call
 
@@ -125,7 +154,6 @@ def test_wait_reports_each_job(server, monkeypatch):
 def slow(server, monkeypatch):
     """--slow against the routes: each link's jobs end as `outcomes[link]` says,
     in turn (default: complete); records the pauses."""
-    from tubegrab import config
     outcomes, sleeps = {}, []
     monkeypatch.setattr(grab, "_sleep", sleeps.append)
     real_call = grab.call

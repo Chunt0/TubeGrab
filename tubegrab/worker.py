@@ -30,21 +30,21 @@ import yt_dlp
 from yt_dlp.postprocessor.common import PostProcessor
 from yt_dlp.postprocessor.sponsorblock import SponsorBlockPP
 
-from . import events
+from . import meta
 from .config import (
-    COOKIES_FILE, DOWNLOAD_DIR, FORMATS, INDEX_PREFIX_RE, _jobs, JS_RUNTIMES, _lock, MEDIA_EXTS, META_DIR,
+    COOKIES_FILE, DOWNLOAD_DIR, FORMATS, ID_RE, INDEX_PREFIX_RE, _jobs, JS_RUNTIMES, _lock, MEDIA_EXTS, META_DIR,
     _meta_lock, _now, PLAYLISTS_FILE, SECTIONS, SUB_OPTS,
 )
 from .meta import (
-    _chosen_cover, _index_move, _index_set, _kind, _meta_for, _meta_thumb, _note_folder, _prune_empty_dirs,
-    _rel, _retag, _unique, _video_id, _write_json, _write_meta,
+    _chosen_cover, _index, _index_move, _index_set, _iter_media, _kind, _meta_for, _meta_thumb, _note_folder,
+    _prune_empty_dirs, _rel, _retag, _unique, _video_id, _write_json, _write_meta,
 )
+from .db import _db
 from .naming import _meta_extra, _plan
 from .images import _crop_square, _embed_cover
 from .lyrics import _fetch_lyrics_bg
 from .albums import _album_cover, _album_for
 from .playlists import _pl_all, _pl_refs
-from .index import _find_existing, _indexer
 
 
 def _send(msg: dict) -> None:
@@ -53,6 +53,7 @@ def _send(msg: dict) -> None:
 
 _cancelled = threading.Event()
 _lyrics: list[threading.Thread] = []
+_indexed = False   # the server's library index is current: look things up in it
 PROGRESS_EVERY = 0.5   # seconds between progress lines (yt-dlp reports many times a second)
 
 
@@ -384,12 +385,28 @@ def _mirror_playlist(info: dict, paths: list[str]) -> None:
 def _report_to(send, indexed: bool) -> None:
     """Point this process's notifications at the server: the library index and the
     events clients watch live there, not here."""
-    global _send
-    _send = send
-    _indexer.kick = lambda **changes: send({"kick": changes}) or 0
-    if indexed:   # the server's index is current: look things up in it, don't walk the library
-        _indexer.ready.set()
-    events._publish_raw = lambda kind, payload: send({"lib": 1}) if kind == "lib" else None
+    global _send, _indexed
+    _send, _indexed = send, indexed
+    meta._on_change = lambda **changes: send({"kick": changes})
+    meta._on_lib = lambda: send({"lib": 1})
+
+
+def _find_existing(vid: str, kind: str) -> Path | None:
+    """The library file of this video (`kind`: audio/video), if it is already there."""
+    rel = _index().get(f"{vid}:{kind}")
+    if rel and (DOWNLOAD_DIR / rel).is_file():
+        return DOWNLOAD_DIR / rel
+    if _indexed:
+        # legacy "Title [id].ext" names: the server's index read their ids from the names
+        for (name,) in _db().execute("SELECT name FROM files WHERE vid=? AND kind=?", (vid, kind)):
+            if (DOWNLOAD_DIR / name).is_file():
+                return DOWNLOAD_DIR / name
+        return None
+    for path in _iter_media():   # (no index yet: look through the folders)
+        m = ID_RE.search(path.stem)
+        if m and m.group(1) == vid and _kind(path) == kind:
+            return path
+    return None
 
 
 def run(req: dict, send) -> None:

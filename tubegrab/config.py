@@ -17,18 +17,11 @@ INDEX_FILE = META_DIR / "index.json"       # "<video id>:<kind>" → library pat
 FOLDERS_FILE = META_DIR / "folders.json"   # collection path → {title, url}
 THUMBS_DIR = META_DIR / "thumbs"           # ffmpeg poster-frame cache (fallback)
 PLAYLISTS_FILE = META_DIR / "playlists.json"   # the user's own playlists (references, not copies)
-FAVORITES_FILE = META_DIR / "favorites.json"   # hearted artists (names) and songs (references); albums: in folders.json
-DISLIKES_FILE = META_DIR / "dislikes.json"     # disliked artists and songs, like favorites; albums: in folders.json
-PLAYS_FILE = META_DIR / "plays.json"           # how often / when each item was played: {ref: {n, last}}
-PROGRESS_FILE = META_DIR / "progress.json"     # resume positions + watched flags
 PL_COVERS_DIR = META_DIR / "playlists"         # uploaded playlist pictures
 COVERS_DIR = META_DIR / "covers"               # uploaded album / collection pictures
 SMALL_DIR = THUMBS_DIR / "sm"                   # grid-sized copies of thumbnails and covers
 for _d in (DOWNLOAD_DIR, META_DIR, THUMBS_DIR, PL_COVERS_DIR, COVERS_DIR, SMALL_DIR):
     _d.mkdir(parents=True, exist_ok=True)
-PLACEHOLDER = BASE_DIR / "static" / "placeholder.svg"
-PLACEHOLDER_AUDIO = BASE_DIR / "static" / "placeholder-audio.svg"
-WEB_DIST = BASE_DIR / "web" / "dist"      # built React UI (bun run build)
 COOKIES_FILE = Path(os.environ.get("TUBEGRAB_COOKIES") or BASE_DIR / "cookies.txt")  # optional; see README
 VIDEO_EXTS = {".mp4", ".mkv", ".webm", ".m4v", ".mov", ".avi"}
 AUDIO_EXTS = {".mp3", ".m4a", ".opus", ".ogg", ".wav", ".flac"}
@@ -111,8 +104,6 @@ FORMATS = {
     # YouTube's AAC stream, kept as-is (no re-encode); other sources fall back to best audio
     "audio": "bestaudio[ext=m4a]/bestaudio/best",
 }
-FORMAT_ALIASES = {k: "video" for k in ("best", "2160p", "1080p", "720p", "480p")}   # old clients / saved choices
-DEFAULT_FORMAT = "audio"
 
 
 def _now() -> str:

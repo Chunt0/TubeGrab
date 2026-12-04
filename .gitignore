@@ -20,3 +20,4 @@ taste/models/
 
 # Go server build output
 server/tubegrab
+server/bin/

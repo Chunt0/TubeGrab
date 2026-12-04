@@ -1,102 +1,28 @@
-"""Downloads run in a worker process (tubegrab.worker) that reports to the server
-in JSON lines; the server and its workers share the .meta files under one lock."""
+"""The Go server's helpers: downloads (tubegrab.worker) and reorganising
+(tubegrab.tools) run in child processes that report to it in JSON lines; they
+share the .meta files with it under one lock."""
 import json
 import os
 import subprocess
 import sys
 import textwrap
-import threading
 import time
 from pathlib import Path
 
 import pytest
 
-from tubegrab import config, events, index, jobs, meta, worker
-from conftest import LIB
+from tubegrab import config, meta, worker
+from conftest import LIB, add_file, index
 
 ROOT = Path(__file__).resolve().parent.parent
-
-
-def new_job(job_id="j1", url="https://youtu.be/abc"):
-    config._jobs[job_id] = {"id": job_id, "url": url, "status": "queued", "cancel": False, "files": [],
-                            "title": None, "error": None, "created_at": config._now(), "finished_at": None}
-    return config._jobs[job_id]
-
-
-def fake_worker(monkeypatch, body: str):
-    """The server runs this script in place of `python -m tubegrab.worker`."""
-    monkeypatch.setattr(jobs, "WORKER", [sys.executable, "-c", textwrap.dedent(body)])
-
-
-def test_the_server_follows_its_workers_reports(monkeypatch):
-    kicks, bumps = [], []
-    monkeypatch.setattr(index._indexer, "kick", lambda **ch: kicks.append(ch) or 0)
-    monkeypatch.setattr(jobs, "_lib_bump", lambda: bumps.append(1))
-    song = LIB / "Music/A/B (2001)/01 - C.m4a"
-    fake_worker(monkeypatch, f"""
-        import json, sys
-        req = json.loads(sys.stdin.read())
-        assert req["url"] == "https://youtu.be/abc" and req["format"] == "audio"
-        say = lambda m: print(json.dumps(m), flush=True)
-        say({{"job": {{"status": "downloading", "percent": 50.0, "title": "B"}}}})
-        say({{"file": {str(song)!r}}})
-        say({{"kick": {{"walk": False, "names": ["Music/A/B (2001)/01 - C.m4a"]}}}})
-        say({{"lib": 1}})
-        say({{"job": {{"status": "complete", "percent": 100.0, "entry_count": 1, "finished_at": "now"}}}})
-    """)
-    new_job()
-    jobs._run_job_slot("j1", "https://youtu.be/abc", "audio", True)
-    job = config._jobs["j1"]
-    assert (job["status"], job["percent"], job["title"], job["entry_count"]) == ("complete", 100.0, "B", 1)
-    assert job["files"] == [str(song)]
-    assert {"walk": False, "names": ["Music/A/B (2001)/01 - C.m4a"]} in kicks
-    assert bumps == [1]
-    assert "j1" not in jobs._procs
-
-
-def test_a_worker_that_dies_fails_its_job(monkeypatch):
-    fake_worker(monkeypatch, """
-        import sys
-        sys.stdin.read()
-        print("Traceback (most recent call last): …")   # not a report: logged, not fatal
-        sys.exit(3)
-    """)
-    new_job()
-    jobs._run_job_slot("j1", "https://youtu.be/abc", "audio", True)
-    job = config._jobs["j1"]
-    assert job["status"] == "error" and "exit code 3" in job["error"]
-
-
-def test_cancel_stops_the_running_worker(monkeypatch):
-    fake_worker(monkeypatch, """
-        import json, signal, sys, time
-        sys.stdin.read()
-        def stop(*a):
-            print(json.dumps({"job": {"status": "cancelled"}}), flush=True)
-            sys.exit(0)
-        signal.signal(signal.SIGTERM, stop)
-        print(json.dumps({"job": {"status": "downloading"}}), flush=True)
-        time.sleep(30)
-    """)
-    new_job()
-    t = threading.Thread(target=jobs._run_job_slot, args=("j1", "https://youtu.be/abc", "audio", True))
-    t.start()
-    deadline = time.monotonic() + 10
-    while config._jobs["j1"]["status"] != "downloading" and time.monotonic() < deadline:
-        time.sleep(0.02)
-    assert jobs.cancel("j1") is True
-    t.join(10)
-    assert not t.is_alive() and config._jobs["j1"]["status"] == "cancelled"
-    assert jobs.cancel("nope") is False
 
 
 @pytest.fixture
 def reports(monkeypatch):
     """worker.run() in this process: its messages, and the server-side hooks it
     replaces put back afterwards."""
-    monkeypatch.setattr(index._indexer, "kick", index._indexer.kick)
-    monkeypatch.setattr(events, "_publish_raw", events._publish_raw)
     monkeypatch.setattr(worker, "_send", worker._send)
+    monkeypatch.setattr(worker, "_indexed", False)
     monkeypatch.setattr(worker, "_lyrics", [])
     return []
 
@@ -136,7 +62,52 @@ def test_the_worker_reports_what_it_filed_and_what_changed(monkeypatch, reports)
     assert {"file": str(song)} in reports
     end = reports[-1]["job"]
     assert (end["status"], end["entry_count"], end["error"]) == ("complete", 1, None)
-    assert index._indexer.ready.is_set()   # the server's index is current: no walking the library
+    assert worker._indexed   # the server's index is current: no walking the library
+
+
+def test_a_job_keeps_the_error_of_a_track_that_failed(monkeypatch, reports):
+    """ignoreerrors lets an album finish without the tracks YouTube refused;
+    the job must still say why, or bin/grab --slow can't tell it was cut short."""
+
+    class FakeDL:
+        def __init__(self, opts, **kw):
+            self.plans, self.last_error = {}, None
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            pass
+
+        def extract_info(self, url, download):
+            self.last_error = "[youtube] xyz: This content isn't available, try again later."
+            return {"_type": "playlist", "title": "Album", "entries": [{"id": "a"}, None]}
+
+    monkeypatch.setattr(worker, "_GrabDL", FakeDL)
+    worker.run({"job": "j1", "url": "https://x", "format": "video", "playlist": True}, reports.append)
+    end = reports[-1]["job"]
+    assert end["status"] == "complete" and end["entry_count"] == 1
+    assert "try again later" in end["error"]
+
+
+def test_find_existing_uses_the_index(lib):
+    add_file("Videos/Uni/Week 1.mp4", "week0000001", title="Week 1")
+    assert worker._find_existing("week0000001", "video") == lib / "Videos/Uni/Week 1.mp4"
+    assert worker._find_existing("week0000001", "audio") is None
+
+
+def test_find_existing_legacy_name_without_walking_the_library(lib, monkeypatch, reports):
+    add_file("Videos/Uni/Old Name [dQw4w9WgXcQ].mp4")
+    index(files=[("Videos/Uni/Old Name [dQw4w9WgXcQ].mp4", "dQw4w9WgXcQ", "video")])
+    monkeypatch.setattr(worker, "_indexed", True)
+    monkeypatch.setattr(worker, "_iter_media", lambda: pytest.fail("walked the library"))
+    assert worker._find_existing("dQw4w9WgXcQ", "video") == lib / "Videos/Uni/Old Name [dQw4w9WgXcQ].mp4"
+    assert worker._find_existing("xxxxxxxxxxx", "video") is None
+
+
+def test_find_existing_without_an_index_looks_through_the_folders(lib, reports):
+    add_file("Videos/Uni/Old Name [dQw4w9WgXcQ].mp4")
+    assert worker._find_existing("dQw4w9WgXcQ", "video") == lib / "Videos/Uni/Old Name [dQw4w9WgXcQ].mp4"
 
 
 def test_prints_in_the_worker_do_not_break_its_reports(tmp_path):
@@ -188,15 +159,11 @@ def test_the_meta_lock_holds_across_processes():
 def tool(monkeypatch):
     """tools.run() in this process; the server-side hooks it replaces are put back afterwards."""
     from tubegrab import tools
-    monkeypatch.setattr(index._indexer, "kick", index._indexer.kick)
-    monkeypatch.setattr(index._indexer, "flush", index._indexer.flush)
-    monkeypatch.setattr(events, "_publish_raw", events._publish_raw)
     sent = []
     return lambda req: (tools.run(req, sent.append), sent)[1]
 
 
 def test_a_move_is_answered_and_its_changes_reported(tool):
-    from conftest import add_file
     add_file("Videos/Ch/Talk.mp4", "talk0000001", title="Talk", uploader="Ch")
     sent = tool({"do": "move", "body": {"to": "Music", "name": "Videos/Ch/Talk.mp4"}})
     assert {"answer": {"status": 200, "body": {"name": "Music/Ch/Singles/Talk.mp4"}}} in sent
@@ -213,7 +180,6 @@ def test_moves_edits_and_lyrics_refuse_what_they_cant_do(tool):
 
 def test_embed_cover_never_touches_files_outside_the_library(tool, monkeypatch, tmp_path):
     from tubegrab import images
-    from conftest import add_file
     done = []
     monkeypatch.setattr(images, "_embed_cover", lambda path, jpg: done.append(path))
     add_file("Music/A/B (2001)/01 - C.m4a")

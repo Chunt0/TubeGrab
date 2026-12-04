@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"tubegrab/internal/config"
+	"tubegrab/internal/db"
 	"tubegrab/internal/events"
 )
 
@@ -30,7 +31,15 @@ func server(t *testing.T, built bool) (*Server, *config.Paths) {
 		os.WriteFile(filepath.Join(p.WebDist, "assets", "app-1a2b.js"), []byte(strings.Repeat("console.log(1);", 200)), 0o644)
 		os.WriteFile(filepath.Join(p.WebDist, "sw.js"), []byte("self.addEventListener('fetch', () => {})"), 0o644)
 	}
-	return New(p, nil, events.New()), p
+	d, err := db.Open(p.DB)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { d.Close() })
+	if err := db.Init(d, p); err != nil {
+		t.Fatal(err)
+	}
+	return New(p, d, events.New()), p
 }
 
 func get(s http.Handler, path string, hdr ...string) *httptest.ResponseRecorder {
@@ -119,5 +128,23 @@ func TestTextIsCompressedForClientsThatAcceptIt(t *testing.T) {
 	}
 	if w := get(s, "/", "Accept-Encoding", "gzip"); w.Header().Get("Content-Encoding") != "" {
 		t.Error("compressed a body under 1 KB")
+	}
+}
+
+// The site is reachable from the internet: no file outside the library, however
+// its name is encoded.
+func TestEncodedPathsOutsideTheLibraryAreRefused(t *testing.T) {
+	s, p := server(t, true)
+	os.WriteFile(filepath.Join(filepath.Dir(p.Downloads), "secret"), []byte("root:x:0:0"), 0o644)
+	os.WriteFile(filepath.Join(p.Meta, "index.json"), []byte(`{"x": "y"}`), 0o644)
+	for _, url := range []string{"/media/..%2F..%2Fetc%2Fpasswd", "/media/..%2Fsecret", "/media/.meta/index.json",
+		"/thumb/..%2Fsecret", "/api/watch/..%2F..%2Fetc%2Fpasswd", "/api/lyrics/..%2Fsecret", "/api/transcript/.meta%2Findex.json"} {
+		w := get(s, url)
+		if w.Code != 404 && w.Code != 400 {
+			t.Errorf("%s: %d", url, w.Code)
+		}
+		if b := w.Body.String(); strings.Contains(b, "root:") || strings.Contains(b, `"x"`) {
+			t.Errorf("%s served %q", url, b)
+		}
 	}
 }

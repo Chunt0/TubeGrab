@@ -1,6 +1,10 @@
 """The .meta store: index.json (video id → library path), folders.json
 (collection titles, links, covers), per-video metadata, progress, and the
-small file operations (retag, unique names, pruning) built on them."""
+small file operations (retag, unique names, pruning) built on them.
+
+The library index and the events clients watch live in the Go server: what
+changes here is reported to it through two hooks, which a helper process
+(tubegrab.worker, tubegrab.tools) points at its pipe to the server."""
 
 import json
 import os
@@ -9,9 +13,16 @@ from pathlib import Path
 
 from .config import (
     AUDIO_EXTS, COVERS_DIR, DOWNLOAD_DIR, FOLDERS_FILE, ID_RE, INDEX_FILE, MEDIA_EXTS, META_DIR, _meta_lock,
-    _now, PLAYLISTS_FILE, PLAYS_FILE, PROGRESS_FILE, THUMB_EXTS,
+    _now, PLAYLISTS_FILE, THUMB_EXTS,
 )
-from .events import _lib_bump
+
+
+def _on_change(**changes) -> None:
+    """Hook: the library index should look at these changes (walk, vids, names, dirs)."""
+
+
+def _on_lib() -> None:
+    """Hook: something every client shows changed."""
 
 
 def _read_json(path: Path, default):
@@ -24,8 +35,11 @@ def _read_json(path: Path, default):
 def _meta_changed(**changes) -> None:
     """Tell the library index something changed (it looks for changed folders, plus
     any rows / ids / folders named)."""
-    from .index import _indexer   # (deferred: the index builds on this module)
-    _indexer.kick(**changes)
+    _on_change(**changes)
+
+
+def _lib_bump() -> None:
+    _on_lib()
 
 
 _last_json: dict[str, dict] = {}
@@ -83,12 +97,6 @@ def _index_set(vid: str, kind: str, rel: str) -> None:
         _write_json(INDEX_FILE, idx)
 
 
-def _index_drop(rel: str) -> None:
-    with _meta_lock:
-        idx = _index()
-        for k in [k for k, v in idx.items() if v == rel]:
-            idx.pop(k)
-        _write_json(INDEX_FILE, idx)
 
 
 def _index_move(old_prefix: str, new_prefix: str) -> None:
@@ -266,15 +274,3 @@ def _forget_gone_folders() -> None:
             folders.pop(k)
         if gone:
             _write_json(FOLDERS_FILE, folders)
-
-
-# Where you stopped in each video (and whether you finished it), shared by
-# every device that opens the library.
-
-def _progress() -> dict:
-    return _read_json(PROGRESS_FILE, {})
-
-
-def _plays() -> dict:
-    """{ref: {"n": times played, "last": when}} (a play: half the item, or 4 minutes)."""
-    return _read_json(PLAYS_FILE, {})

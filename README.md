@@ -8,11 +8,12 @@ for further processing (e.g. feeding into Media-Transcription).
 ## Run
 
 ```bash
-./run.sh          # sets up .venv + bun deps, builds the UI if needed, starts server
-./run.sh --dev    # Flask API on :8765 + Vite hot-reload UI on http://127.0.0.1:5173
+./run.sh          # sets up .venv + bun deps, builds the UI and the server if needed, starts it
+./run.sh --dev    # the server on :8765 + Vite hot-reload UI on http://127.0.0.1:5173
 ```
 
-Requires Python 3, [bun](https://bun.sh), and ffmpeg.
+Requires [Go](https://go.dev/dl), Python 3 (for the download and reorganising
+helpers the server runs), [bun](https://bun.sh), and ffmpeg.
 
 Open **http://127.0.0.1:8765** — the server binds to `0.0.0.0` by default, so
 it is also reachable from other devices on your LAN at `http://<this-host-ip>:8765`.
@@ -217,26 +218,29 @@ rights to download. This tool is for personal archival of your own content.
 
 | Path | Purpose |
 | --- | --- |
-| `app.py` | Entry point (`gunicorn app:app`, `./run.sh`): starts the server and its background threads |
-| `tubegrab/` | The backend, one module per area; the map of modules and their layers is in `tubegrab/__init__.py` |
+| `server/` | The Go server: the API, the library index, the download queue (`cmd/tubegrab`; packages in `internal/`, their map in `internal/doc.go`) |
+| `server/parity/` | Checks the Go server against the recorded answers of the Python server it replaced |
+| `tubegrab/` | The Python helpers the server runs: downloads (`worker.py`, yt-dlp) and reorganising by the filing rules (`tools.py`); module map in `tubegrab/__init__.py` |
 | `web/` | React + TypeScript UI (Vite, Tailwind, bun). `src/pages/` has Library, Watch, Downloads |
 | `static/placeholder.svg` | Fallback thumbnail |
 | `downloads/` | Library (`TUBEGRAB_DOWNLOADS`); `.meta/` holds metadata, thumbnails, caches |
-| `run.sh` | venv bootstrap + launch (local) |
+| `run.sh` | venv bootstrap, build and launch (local) |
 | `bin/grab` | Command-line client: queue links from files or stdin |
-| `tests/` | pytest suite: filing, album recognition, moves, path safety, parsers (no network) |
+| `tests/` | pytest suite for the helpers: filing, album recognition, moves, path safety, downloads (no network) |
 | `Dockerfile`, `docker/entrypoint.sh`, `docker-compose.yml` | container build + NAS deployment |
 
 ## Tests
 
 ```sh
 .venv/bin/pip install -r requirements-dev.txt   # once
-.venv/bin/python -m pytest
+.venv/bin/python -m pytest                      # the Python helpers
+(cd server && go test ./...)                    # the Go server
+.venv/bin/python server/parity/parity.py        # the Go server against the recorded answers
 ```
 
-Each test gets an empty throwaway library; MusicBrainz, LRCLIB and the
-background threads are off. A push deploys, so `git push` runs them (plus
-pyflakes and the UI type check) first and stops if anything fails; `git push --no-verify` skips
+Each test gets an empty throwaway library; MusicBrainz and LRCLIB are off. A
+push deploys, so `git push` runs them (plus pyflakes, go vet and the UI type
+check) first and stops if anything fails; `git push --no-verify` skips
 that. The hook lives in `.githooks/`; a fresh clone enables it with
 `git config core.hooksPath .githooks`.
 

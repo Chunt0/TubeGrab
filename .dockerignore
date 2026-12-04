@@ -14,3 +14,4 @@ taste/
 # Go server: build output and the parity check (not part of the image)
 server/tubegrab
 server/parity/
+server/bin/
