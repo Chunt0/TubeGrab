@@ -1,0 +1,20 @@
+{
+ "id": "vid00000001",
+ "title": "Bass Clef Basics",
+ "uploader": "Music Theory",
+ "upload_date": "20240105",
+ "webpage_url": "https://www.youtube.com/watch?v=vid00000001",
+ "chapters": [
+  {
+   "start_time": 0,
+   "title": "Intro"
+  },
+  {
+   "start_time": 1.5,
+   "title": "Lines"
+  }
+ ],
+ "section": "Videos",
+ "extras": 1,
+ "fetched_at": "2026-01-01T00:00:00+00:00"
+}

@@ -1,0 +1,536 @@
+{
+ "caption_state": [
+  {
+   "hi": null,
+   "lo": null,
+   "name": "Playlists/Road Trip/001 - Leaving.mp4",
+   "stamp": ""
+  },
+  {
+   "hi": null,
+   "lo": null,
+   "name": "Playlists/Road Trip/002 - Arriving.mp4",
+   "stamp": ""
+  },
+  {
+   "hi": null,
+   "lo": null,
+   "name": "Videos/Legacy/Old Upload [abcdefghijk].mp4",
+   "stamp": ""
+  },
+  {
+   "hi": 3,
+   "lo": 1,
+   "name": "Videos/Music Theory/Bass Clef Basics.mp4",
+   "stamp": "vid00000001.en.vtt|1767225620000000000|290"
+  },
+  {
+   "hi": null,
+   "lo": null,
+   "name": "Videos/Music Theory/Treble Clef.mp4",
+   "stamp": ""
+  }
+ ],
+ "captions": [
+  {
+   "i": 0,
+   "name": "Videos/Music Theory/Bass Clef Basics.mp4",
+   "rowid": 1,
+   "start": 0.0,
+   "text": "today we talk about the bass clef its lines are G B D F &"
+  },
+  {
+   "i": 1,
+   "name": "Videos/Music Theory/Bass Clef Basics.mp4",
+   "rowid": 2,
+   "start": 1.13,
+   "text": "its lines are G B D F & A the bass clef again"
+  },
+  {
+   "i": 2,
+   "name": "Videos/Music Theory/Bass Clef Basics.mp4",
+   "rowid": 3,
+   "start": 2.5,
+   "text": "the bass clef again"
+  }
+ ],
+ "collections": [
+  {
+   "data": "{\"key\":\"Music/AC-DC/Back in Black (1980)\",\"section\":\"Music\",\"artist\":\"AC-DC\",\"year\":\"1980\",\"title\":\"Back in Black\",\"kind\":\"album\",\"url\":null,\"count\":2,\"size\":53372,\"duration\":6.0,\"updated\":1767225627.0,\"first\":\"Music/AC-DC/Back in Black (1980)/01 - Hells Bells.m4a\",\"art\":\"0123456789.jpg\",\"cover_url\":\"/collection-cover/0123456789.jpg\",\"genres\":[],\"covers\":[{\"name\":\"Music/AC-DC/Back in Black (1980)/01 - Hells Bells.m4a\",\"tv\":\"dc329b8e25\"},{\"name\":\"Music/AC-DC/Back in Black (1980)/02 - Shoot to Thrill.m4a\",\"tv\":\"dc329b8e25\"}]}",
+   "key": "Music/AC-DC/Back in Black (1980)",
+   "section": "Music",
+   "updated": 1767225627.0
+  },
+  {
+   "data": "{\"key\":\"Music/Björk/Post (1995)\",\"section\":\"Music\",\"artist\":\"Björk\",\"year\":\"1995\",\"title\":\"Post\",\"kind\":\"album\",\"url\":\"https://example.com/post\",\"count\":2,\"size\":51772,\"duration\":6.0,\"updated\":1767225631.0,\"first\":\"Music/Björk/Post (1995)/01 - Army of Me.m4a\",\"art\":null,\"cover_url\":null,\"genres\":[],\"covers\":[{\"name\":\"Music/Björk/Post (1995)/01 - Army of Me.m4a\",\"tv\":\"cae4e276f4\"},{\"name\":\"Music/Björk/Post (1995)/02 - Hyper-ballad.m4a\",\"tv\":\"0c42759b21\"}]}",
+   "key": "Music/Björk/Post (1995)",
+   "section": "Music",
+   "updated": 1767225631.0
+  },
+  {
+   "data": "{\"key\":\"Music/Primus/Singles\",\"section\":\"Music\",\"artist\":\"Primus\",\"year\":null,\"title\":\"Singles\",\"kind\":\"singles\",\"url\":null,\"count\":2,\"size\":51712,\"duration\":6.0,\"updated\":1767225635.0,\"first\":\"Music/Primus/Singles/Tommy the Cat.m4a\",\"art\":null,\"cover_url\":null,\"genres\":[],\"covers\":[{\"name\":\"Music/Primus/Singles/Tommy the Cat.m4a\",\"tv\":\"b8be954c80\"},{\"name\":\"Music/Primus/Singles/Jerry Was a Race Car Driver [prim0000001].m4a\",\"tv\":\"c93299e064\"}]}",
+   "key": "Music/Primus/Singles",
+   "section": "Music",
+   "updated": 1767225635.0
+  },
+  {
+   "data": "{\"key\":\"Playlists/Road Trip\",\"section\":\"Playlists\",\"artist\":null,\"year\":null,\"title\":\"Road Trip\",\"kind\":\"playlist\",\"url\":null,\"count\":2,\"size\":164344,\"duration\":6.0,\"updated\":1767225639.0,\"first\":\"Playlists/Road Trip/001 - Leaving.mp4\",\"art\":null,\"cover_url\":null,\"genres\":[],\"covers\":[{\"name\":\"Playlists/Road Trip/001 - Leaving.mp4\",\"tv\":\"36ebfca6d1\"},{\"name\":\"Playlists/Road Trip/002 - Arriving.mp4\",\"tv\":\"ea0db5544e\"}]}",
+   "key": "Playlists/Road Trip",
+   "section": "Playlists",
+   "updated": 1767225639.0
+  },
+  {
+   "data": "{\"key\":\"Videos/Legacy\",\"section\":\"Videos\",\"artist\":null,\"year\":null,\"title\":\"Legacy\",\"kind\":\"channel\",\"url\":null,\"count\":1,\"size\":31577,\"duration\":3.0,\"updated\":1767225642.0,\"first\":\"Videos/Legacy/Old Upload [abcdefghijk].mp4\",\"art\":null,\"cover_url\":null,\"genres\":[],\"covers\":[{\"name\":\"Videos/Legacy/Old Upload [abcdefghijk].mp4\",\"tv\":\"b88b7f25ff\"}]}",
+   "key": "Videos/Legacy",
+   "section": "Videos",
+   "updated": 1767225642.0
+  },
+  {
+   "data": "{\"key\":\"Videos/Music Theory\",\"section\":\"Videos\",\"artist\":null,\"year\":null,\"title\":\"Music Theory\",\"kind\":\"channel\",\"url\":null,\"count\":2,\"size\":70636,\"duration\":6.0,\"updated\":1767225645.0,\"first\":\"Videos/Music Theory/Treble Clef.mp4\",\"art\":\"vid00000001\",\"cover_url\":null,\"genres\":[],\"covers\":[{\"name\":\"Videos/Music Theory/Bass Clef Basics.mp4\",\"tv\":\"0df20f442a\"},{\"name\":\"Videos/Music Theory/Treble Clef.mp4\",\"tv\":\"365f9b6dd0\"}]}",
+   "key": "Videos/Music Theory",
+   "section": "Videos",
+   "updated": 1767225645.0
+  }
+ ],
+ "colors": [
+  {
+   "color": "#008081",
+   "tv": "0c42759b21"
+  },
+  {
+   "color": "#008080",
+   "tv": "0df20f442a"
+  },
+  {
+   "color": "#605f5c",
+   "tv": "365f9b6dd0"
+  },
+  {
+   "color": "#738082",
+   "tv": "36ebfca6d1"
+  },
+  {
+   "color": "#213422",
+   "tv": "b88b7f25ff"
+  },
+  {
+   "color": null,
+   "tv": "b8be954c80"
+  },
+  {
+   "color": null,
+   "tv": "c93299e064"
+  },
+  {
+   "color": "#827f83",
+   "tv": "cae4e276f4"
+  },
+  {
+   "color": "#00827f",
+   "tv": "dc329b8e25"
+  },
+  {
+   "color": "#738082",
+   "tv": "ea0db5544e"
+  }
+ ],
+ "dirs": [
+  {
+   "mtime": 1767225600000000000,
+   "path": ""
+  },
+  {
+   "mtime": 1767225623000000000,
+   "path": "Music"
+  },
+  {
+   "mtime": 1767225624000000000,
+   "path": "Music/AC-DC"
+  },
+  {
+   "mtime": 1767225625000000000,
+   "path": "Music/AC-DC/Back in Black (1980)"
+  },
+  {
+   "mtime": 1767225628000000000,
+   "path": "Music/Björk"
+  },
+  {
+   "mtime": 1767225629000000000,
+   "path": "Music/Björk/Post (1995)"
+  },
+  {
+   "mtime": 1767225632000000000,
+   "path": "Music/Primus"
+  },
+  {
+   "mtime": 1767225633000000000,
+   "path": "Music/Primus/Singles"
+  },
+  {
+   "mtime": 1767225636000000000,
+   "path": "Playlists"
+  },
+  {
+   "mtime": 1767225637000000000,
+   "path": "Playlists/Road Trip"
+  },
+  {
+   "mtime": 1767225640000000000,
+   "path": "Videos"
+  },
+  {
+   "mtime": 1767225641000000000,
+   "path": "Videos/Legacy"
+  },
+  {
+   "mtime": 1767225643000000000,
+   "path": "Videos/Music Theory"
+  }
+ ],
+ "files": [
+  {
+   "album": null,
+   "art": "0123456789.jpg",
+   "artist": "AC/DC",
+   "chapters": null,
+   "dir": "Music/AC-DC/Back in Black (1980)",
+   "duration": 3.0,
+   "fstamp": "1767225626000000000:26722",
+   "height": null,
+   "idx": 1,
+   "kind": "audio",
+   "lyrics": "synced",
+   "mstamp": "1767225602000000000:134|100000",
+   "mtime": 1767225626.0,
+   "name": "Music/AC-DC/Back in Black (1980)/01 - Hells Bells.m4a",
+   "ref": "acdc0000001:audio",
+   "search": "hells bells ac/dc music/ac-dc/back in black (1980) acdc",
+   "section": "Music",
+   "size": 26722,
+   "sort_title": "hells bells",
+   "subs": 0,
+   "title": "Hells Bells",
+   "tv": "dc329b8e25",
+   "upload_date": null,
+   "uploader": null,
+   "url": null,
+   "vid": "acdc0000001",
+   "year": null
+  },
+  {
+   "album": null,
+   "art": "0123456789.jpg",
+   "artist": "AC-DC",
+   "chapters": null,
+   "dir": "Music/AC-DC/Back in Black (1980)",
+   "duration": 3.0,
+   "fstamp": "1767225627000000000:26650",
+   "height": null,
+   "idx": 2,
+   "kind": "audio",
+   "lyrics": null,
+   "mstamp": "",
+   "mtime": 1767225627.0,
+   "name": "Music/AC-DC/Back in Black (1980)/02 - Shoot to Thrill.m4a",
+   "ref": "path:Music/AC-DC/Back in Black (1980)/02 - Shoot to Thrill.m4a",
+   "search": "shoot to thrill ac-dc music/ac-dc/back in black (1980) acdc",
+   "section": "Music",
+   "size": 26650,
+   "sort_title": "shoot to thrill",
+   "subs": 0,
+   "title": "Shoot to Thrill",
+   "tv": "dc329b8e25",
+   "upload_date": null,
+   "uploader": null,
+   "url": null,
+   "vid": null,
+   "year": null
+  },
+  {
+   "album": "Post",
+   "art": null,
+   "artist": "Björk",
+   "chapters": null,
+   "dir": "Music/Björk/Post (1995)",
+   "duration": 3.0,
+   "fstamp": "1767225630000000000:25923",
+   "height": null,
+   "idx": 1,
+   "kind": "audio",
+   "lyrics": null,
+   "mstamp": "1767225605000000000:264|000000",
+   "mtime": 1767225630.0,
+   "name": "Music/Björk/Post (1995)/01 - Army of Me.m4a",
+   "ref": "bjork000001:audio",
+   "search": "army of me bjork post music/bjork/post (1995)",
+   "section": "Music",
+   "size": 25923,
+   "sort_title": "army of me",
+   "subs": 0,
+   "title": "Army of Me",
+   "tv": "cae4e276f4",
+   "upload_date": null,
+   "uploader": null,
+   "url": null,
+   "vid": "bjork000001",
+   "year": "1995"
+  },
+  {
+   "album": "Post",
+   "art": null,
+   "artist": "Björk",
+   "chapters": null,
+   "dir": "Music/Björk/Post (1995)",
+   "duration": 3.0,
+   "fstamp": "1767225631000000000:25849",
+   "height": null,
+   "idx": 2,
+   "kind": "audio",
+   "lyrics": null,
+   "mstamp": "1767225607000000000:268|000000",
+   "mtime": 1767225631.0,
+   "name": "Music/Björk/Post (1995)/02 - Hyper-ballad.m4a",
+   "ref": "bjork000002:audio",
+   "search": "hyper-ballad bjork post music/bjork/post (1995)",
+   "section": "Music",
+   "size": 25849,
+   "sort_title": "hyper-ballad",
+   "subs": 0,
+   "title": "Hyper-ballad",
+   "tv": "0c42759b21",
+   "upload_date": null,
+   "uploader": null,
+   "url": null,
+   "vid": "bjork000002",
+   "year": "1995"
+  },
+  {
+   "album": null,
+   "art": null,
+   "artist": "Primus",
+   "chapters": null,
+   "dir": "Music/Primus/Singles",
+   "duration": 3.0,
+   "fstamp": "1767225634000000000:25814",
+   "height": null,
+   "idx": null,
+   "kind": "audio",
+   "lyrics": "plain",
+   "mstamp": "|010000",
+   "mtime": 1767225634.0,
+   "name": "Music/Primus/Singles/Jerry Was a Race Car Driver [prim0000001].m4a",
+   "ref": "prim0000001:audio",
+   "search": "jerry was a race car driver primus music/primus/singles",
+   "section": "Music",
+   "size": 25814,
+   "sort_title": "jerry was a race car driver",
+   "subs": 0,
+   "title": "Jerry Was a Race Car Driver",
+   "tv": "c93299e064",
+   "upload_date": null,
+   "uploader": null,
+   "url": null,
+   "vid": "prim0000001",
+   "year": null
+  },
+  {
+   "album": null,
+   "art": null,
+   "artist": "Primus",
+   "chapters": null,
+   "dir": "Music/Primus/Singles",
+   "duration": 3.0,
+   "fstamp": "1767225635000000000:25898",
+   "height": null,
+   "idx": null,
+   "kind": "audio",
+   "lyrics": null,
+   "mstamp": "",
+   "mtime": 1767225635.0,
+   "name": "Music/Primus/Singles/Tommy the Cat.m4a",
+   "ref": "path:Music/Primus/Singles/Tommy the Cat.m4a",
+   "search": "tommy the cat primus music/primus/singles",
+   "section": "Music",
+   "size": 25898,
+   "sort_title": "tommy the cat",
+   "subs": 0,
+   "title": "Tommy the Cat",
+   "tv": "b8be954c80",
+   "upload_date": null,
+   "uploader": null,
+   "url": null,
+   "vid": null,
+   "year": null
+  },
+  {
+   "album": null,
+   "art": null,
+   "artist": null,
+   "chapters": null,
+   "dir": "Playlists/Road Trip",
+   "duration": 3.0,
+   "fstamp": "1767225638000000000:82172",
+   "height": 180,
+   "idx": 1,
+   "kind": "video",
+   "lyrics": null,
+   "mstamp": "",
+   "mtime": 1767225638.0,
+   "name": "Playlists/Road Trip/001 - Leaving.mp4",
+   "ref": "path:Playlists/Road Trip/001 - Leaving.mp4",
+   "search": "leaving playlists/road trip",
+   "section": "Playlists",
+   "size": 82172,
+   "sort_title": "leaving",
+   "subs": 0,
+   "title": "Leaving",
+   "tv": "36ebfca6d1",
+   "upload_date": null,
+   "uploader": null,
+   "url": null,
+   "vid": null,
+   "year": null
+  },
+  {
+   "album": null,
+   "art": null,
+   "artist": null,
+   "chapters": null,
+   "dir": "Playlists/Road Trip",
+   "duration": 3.0,
+   "fstamp": "1767225639000000000:82172",
+   "height": 180,
+   "idx": 2,
+   "kind": "video",
+   "lyrics": null,
+   "mstamp": "",
+   "mtime": 1767225639.0,
+   "name": "Playlists/Road Trip/002 - Arriving.mp4",
+   "ref": "path:Playlists/Road Trip/002 - Arriving.mp4",
+   "search": "arriving playlists/road trip",
+   "section": "Playlists",
+   "size": 82172,
+   "sort_title": "arriving",
+   "subs": 0,
+   "title": "Arriving",
+   "tv": "ea0db5544e",
+   "upload_date": null,
+   "uploader": null,
+   "url": null,
+   "vid": null,
+   "year": null
+  },
+  {
+   "album": null,
+   "art": null,
+   "artist": null,
+   "chapters": null,
+   "dir": "Videos/Legacy",
+   "duration": 3.0,
+   "fstamp": "1767225642000000000:31577",
+   "height": 180,
+   "idx": null,
+   "kind": "video",
+   "lyrics": null,
+   "mstamp": "|000000",
+   "mtime": 1767225642.0,
+   "name": "Videos/Legacy/Old Upload [abcdefghijk].mp4",
+   "ref": "abcdefghijk:video",
+   "search": "old upload videos/legacy",
+   "section": "Videos",
+   "size": 31577,
+   "sort_title": "old upload",
+   "subs": 0,
+   "title": "Old Upload",
+   "tv": "b88b7f25ff",
+   "upload_date": null,
+   "uploader": null,
+   "url": null,
+   "vid": "abcdefghijk",
+   "year": null
+  },
+  {
+   "album": null,
+   "art": null,
+   "artist": "Music Theory",
+   "chapters": "[{\"start\": 0, \"title\": \"Intro\"}, {\"start\": 1.5, \"title\": \"Lines\"}]",
+   "dir": "Videos/Music Theory",
+   "duration": 3.0,
+   "fstamp": "1767225644000000000:39786",
+   "height": 180,
+   "idx": null,
+   "kind": "video",
+   "lyrics": null,
+   "mstamp": "1767225622000000000:372|001000",
+   "mtime": 1767225644.0,
+   "name": "Videos/Music Theory/Bass Clef Basics.mp4",
+   "ref": "vid00000001:video",
+   "search": "bass clef basics music theory music theory videos/music theory",
+   "section": "Videos",
+   "size": 39786,
+   "sort_title": "bass clef basics",
+   "subs": 1,
+   "title": "Bass Clef Basics",
+   "tv": "0df20f442a",
+   "upload_date": "20240105",
+   "uploader": "Music Theory",
+   "url": "https://www.youtube.com/watch?v=vid00000001",
+   "vid": "vid00000001",
+   "year": null
+  },
+  {
+   "album": null,
+   "art": null,
+   "artist": null,
+   "chapters": null,
+   "dir": "Videos/Music Theory",
+   "duration": 3.0,
+   "fstamp": "1767225645000000000:30850",
+   "height": 180,
+   "idx": null,
+   "kind": "video",
+   "lyrics": null,
+   "mstamp": "",
+   "mtime": 1767225645.0,
+   "name": "Videos/Music Theory/Treble Clef.mp4",
+   "ref": "path:Videos/Music Theory/Treble Clef.mp4",
+   "search": "treble clef videos/music theory",
+   "section": "Videos",
+   "size": 30850,
+   "sort_title": "treble clef",
+   "subs": 0,
+   "title": "Treble Clef",
+   "tv": "365f9b6dd0",
+   "upload_date": null,
+   "uploader": null,
+   "url": null,
+   "vid": null,
+   "year": null
+  }
+ ],
+ "plays": [
+  {
+   "last": "2026-11-21T10:00:00",
+   "n": 1,
+   "ref": "acdc0000001:audio"
+  },
+  {
+   "last": "2026-11-20T10:00:00",
+   "n": 4,
+   "ref": "bjork000001:audio"
+  }
+ ],
+ "progress": [
+  {
+   "pos": 0.0,
+   "ref": "abcdefghijk:video",
+   "watched": 1
+  },
+  {
+   "pos": 1.5,
+   "ref": "vid00000001:video",
+   "watched": 0
+  }
+ ]
+}

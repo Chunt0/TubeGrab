@@ -1,18 +1,22 @@
 #!/usr/bin/env python3
-"""Parity: the Go server must answer as the Python one does.
+"""Parity: the Go server answers as the Python server it replaced did.
 
-Builds a small library of real media (tagged songs with and without cover art,
-videos with captions and chapters, lyrics, playlists, favorites, progress),
-indexes it with the Python code, then sends the same requests to the Flask app
-and to the Go server and compares status, the headers clients rely on, and the
-bodies (JSON parsed, everything else byte for byte).
+The Python server's answers were recorded once (server/parity/golden/), on a
+small committed library of real media (server/parity/fixture/: tagged songs
+with and without cover art, videos with captions and chapters, lyrics,
+playlists, favorites, progress). This check builds that library at a fixed
+path with fixed times, indexes it with the Go indexer, sends the same reads
+and a script of writes to the Go server, and compares status, the headers
+clients rely on and the bodies (JSON parsed, everything else by hash) with
+the recording, plus every index table.
 
-    .venv/bin/python server/parity/parity.py      (from the repository; needs Go and ffmpeg)
-
-Exits 1 on any difference. Only routes the Go server has are compared: list
-them in ROUTES_PORTED as they are ported.
+    .venv/bin/python server/parity/parity.py            compare (the pre-push hook runs this)
+    .venv/bin/python server/parity/parity.py --update   rewrite the goldens from the Go server,
+                                                        for a deliberate change: review the diff
+Needs Go and ffmpeg. Exits 1 on any difference.
 """
 
+import hashlib
 import json
 import os
 import shutil
@@ -26,179 +30,71 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
-FAKE_PYTHON = Path(__file__).resolve().parent / "fake_python"
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[1]
+FIXTURE, GOLDEN = HERE / "fixture", HERE / "golden"
+FAKE_PYTHON = HERE / "fake_python"
 GO = shutil.which("go") or str(Path.home() / ".local/go/bin/go")
-LIB = Path(tempfile.mkdtemp(prefix="tubegrab-parity-"))
+# A fixed path and fixed times: pictures' fingerprints hash absolute paths and mtimes.
+LIB = Path(tempfile.gettempdir()) / "tubegrab-parity"
+MTIME = 1767225600   # 2026-01-01; each file and folder a second apart, in path order
+PLAYLIST_IDS = ["aaaaaaaaaa", "bbbbbbbbbb", "cccccccccc"]
 os.environ["TUBEGRAB_DOWNLOADS"] = str(LIB)
-sys.path.insert(0, str(ROOT))
 
 
-def ffmpeg(*args: str) -> None:
-    subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", *args], check=True)
-
-
-def song(rel: str, title: str, artist: str, album: str, track: int, cover: Path | None = None) -> Path:
-    out = LIB / rel
-    out.parent.mkdir(parents=True, exist_ok=True)
-    args = ["-f", "lavfi", "-i", f"sine=frequency={220 + 40 * track}:duration=3"]
-    if cover:
-        args += ["-i", str(cover), "-map", "0", "-map", "1", "-c:v", "mjpeg", "-disposition:v", "attached_pic"]
-    ffmpeg(*args, "-c:a", "aac", "-b:a", "64k", "-metadata", f"title={title}", "-metadata", f"artist={artist}",
-           "-metadata", f"album={album}", "-metadata", f"track={track}", str(out))
-    return out
-
-
-def video(rel: str, colour: str = "testsrc") -> Path:
-    out = LIB / rel
-    out.parent.mkdir(parents=True, exist_ok=True)
-    ffmpeg("-f", "lavfi", "-i", f"{colour}=size=320x180:rate=10:duration=3", "-f", "lavfi", "-i", "sine=duration=3",
-           "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest", str(out))
-    return out
-
-
-def picture(path: Path, size: str, noise: bool = False) -> Path:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    src = "nullsrc" if noise else "color=c=teal:"
-    vf = ["-vf", "geq=random(1)*255:128:128"] if noise else []
-    ffmpeg("-f", "lavfi", "-i", f"{src}{'=' if noise else ''}s={size}", "-frames:v", "1", *vf, "-q:v", "2", str(path))
-    return path
-
-
-def build_library() -> dict:
-    from tubegrab import meta
-    m = LIB / ".meta"
-    m.mkdir(parents=True, exist_ok=True)
-    # songs: an album with YouTube thumbnails (one big enough to get a grid-sized copy)
-    song("Music/Björk/Post (1995)/01 - Army of Me.m4a", "Army of Me", "Björk", "Post", 1)
-    song("Music/Björk/Post (1995)/02 - Hyper-ballad.m4a", "Hyper-ballad", "Björk", "Post", 2)
-    meta._index_set("bjork000001", "audio", "Music/Björk/Post (1995)/01 - Army of Me.m4a")
-    meta._index_set("bjork000002", "audio", "Music/Björk/Post (1995)/02 - Hyper-ballad.m4a")
-    for vid, t, n in (("bjork000001", "Army of Me", 1), ("bjork000002", "Hyper-ballad", 2)):
-        meta._write_meta({"id": vid, "title": t, "artist": "Björk", "album": "Post", "duration": 3},
-                         {"section": "Music", "album_artist": "Björk", "album": "Post", "release_year": "1995",
-                          "track_number": n, "track": t})
-    picture(m / "bjork000001.jpg", "1280x720", noise=True)   # > 30 KB: served grid-sized
-    picture(m / "bjork000002.jpg", "64x64")
-    # an album with art embedded in the files and a cover you uploaded; synced lyrics
-    art = picture(LIB / "art.jpg", "300x300")
-    song("Music/AC-DC/Back in Black (1980)/01 - Hells Bells.m4a", "Hells Bells", "AC/DC", "Back in Black", 1, cover=art)
-    song("Music/AC-DC/Back in Black (1980)/02 - Shoot to Thrill.m4a", "Shoot to Thrill", "AC/DC", "Back in Black", 2, cover=art)
-    art.unlink()
-    meta._index_set("acdc0000001", "audio", "Music/AC-DC/Back in Black (1980)/01 - Hells Bells.m4a")
-    meta._write_meta({"id": "acdc0000001", "title": "Hells Bells", "artist": "AC/DC"}, {"section": "Music"})
-    (m / "acdc0000001.lrc").write_text("[00:00.50] Im a rolling thunder\n[00:01.25]\n[00:02.00][00:02.75] a pouring rain\n")
-    picture(m / "covers" / "0123456789.jpg", "400x400")
-    # a single without art or id; plain lyrics on another
-    song("Music/Primus/Singles/Tommy the Cat.m4a", "Tommy the Cat", "Primus", "", 1)
-    song("Music/Primus/Singles/Jerry Was a Race Car Driver [prim0000001].m4a", "Jerry", "Primus", "", 2)
-    (m / "prim0000001.lyrics.txt").write_text("Jerry was a race car driver\nHe'd go 100 miles an hour\n")
-    # videos: one with captions, chapters and a thumbnail; one without (a poster frame); a legacy name
-    video("Videos/Music Theory/Bass Clef Basics.mp4")
-    meta._index_set("vid00000001", "video", "Videos/Music Theory/Bass Clef Basics.mp4")
-    meta._write_meta({"id": "vid00000001", "title": "Bass Clef Basics", "uploader": "Music Theory",
-                      "upload_date": "20240105", "webpage_url": "https://www.youtube.com/watch?v=vid00000001",
-                      "chapters": [{"start_time": 0, "title": "Intro"}, {"start_time": 1.5, "title": "Lines"}]},
-                     {"section": "Videos", "extras": 1})
-    picture(m / "vid00000001.jpg", "320x180")
-    (m / "vid00000001.en.vtt").write_text(
-        "WEBVTT\n\n00:00:00.000 --> 00:00:01.125\ntoday we talk about the bass clef\n\n"
-        "00:00:01.125 --> 00:00:01.130\ntoday we talk about the bass clef\n\n"
-        "00:00:01.130 --> 00:00:02.500\ntoday we talk about the bass clef\n<c>its lines</c> are G B D F &amp; A\n\n"
-        "00:00:02.500 --> 00:00:03.000\nthe bass clef again\n")
-    video("Videos/Music Theory/Treble Clef.mp4", "smptebars")
-    video("Videos/Legacy/Old Upload [abcdefghijk].mp4", "rgbtestsrc")
-    video("Playlists/Road Trip/001 - Leaving.mp4", "testsrc2")
-    (LIB / "Playlists/Road Trip/002 - Arriving.mp4").write_bytes((LIB / "Playlists/Road Trip/001 - Leaving.mp4").read_bytes())
-    # folders, playlists, marks, progress, plays
-    meta._write_json(meta.FOLDERS_FILE, {
-        "Music/AC-DC/Back in Black (1980)": {"title": "Back in Black", "cover_file": "0123456789.jpg", "fav": True},
-        "Music/Björk/Post (1995)": {"url": "https://example.com/post", "dislike": True},
-        "Videos/Music Theory": {"title": "Music Theory", "cover": "vid00000001"},
-    })
-    pls = {
-        "aaaaaaaaaa": {"title": "Road", "description": "for the car", "notes": "## Notes\nloud", "created": "2026-11-01T00:00:00",
-                       "updated": "2026-11-02T00:00:00", "cover": {"item": "vid00000001:video"},
-                       "items": ["bjork000001:audio", "acdc0000001:audio", "vid00000001:video", "path:Music/Primus/Singles/Tommy the Cat.m4a",
-                                 "gone0000001:audio", "bjork000002:audio"],
-                       "song_notes": {"acdc0000001:audio": "the bell", "gone0000001:audio": "lost"}},
-        "bbbbbbbbbb": {"title": "", "items": [], "cover": {"upload": "v1"}, "created": "2026-11-03T00:00:00", "updated": None},
-        "cccccccccc": {"title": "Same time", "items": ["prim0000001:audio"], "cover": None, "created": "x", "updated": "2026-11-02T00:00:00"},
-    }
-    meta._write_json(meta.PLAYLISTS_FILE, pls)
-    picture(m / "playlists" / "bbbbbbbbbb.jpg", "200x200")
-    (m / "favorites.json").write_text(json.dumps(
-        {"artists": ["Primus", "Björk"], "songs": ["acdc0000001:audio", "path:Music/Primus/Singles/Tommy the Cat.m4a"]}))
-    (m / "dislikes.json").write_text(json.dumps({"artists": ["Nobody"], "songs": ["bjork000002:audio"]}))
-    (m / "progress.json").write_text(json.dumps({"vid00000001:video": {"pos": 1.5, "watched": False},
-                                                 "abcdefghijk:video": {"pos": 0, "watched": True}}))
-    (m / "plays.json").write_text(json.dumps({"bjork000001:audio": {"n": 4, "last": "2026-11-20T10:00:00"},
-                                              "acdc0000001:audio": {"n": 1, "last": "2026-11-21T10:00:00"}}))
-    return {"pids": list(pls)}
-
-
-def index_with_python():
-    """What the Python server's indexer does, here and now (as tests/conftest.py)."""
-    from tubegrab import albums, db, genres, images, index, lyrics
-    def offline(*a, **k):
-        raise OSError("network is off")
-    albums._http_json = genres._http_json = lyrics._lrclib = offline
-    db._db_init()
-    index._indexer.walk = index._indexer.verify = True
-    index._indexer.sync()
-    index._indexer.ready.set()
-    images._warm_thumbs()   # placeholder colours
+def build_library() -> None:
+    shutil.rmtree(LIB, ignore_errors=True)
+    shutil.copytree(FIXTURE, LIB)
+    paths = sorted(LIB.rglob("*"))
+    for i, p in enumerate(paths, 1):
+        os.utime(p, (MTIME + i, MTIME + i))
+    os.utime(LIB, (MTIME, MTIME))
 
 
 def go_binary() -> Path:
     exe = LIB.parent / f"{LIB.name}-server"
-    if not exe.exists():
-        subprocess.run([GO, "build", "-o", str(exe), "./cmd/tubegrab"], cwd=ROOT / "server", check=True)
+    subprocess.run([GO, "build", "-o", str(exe), "./cmd/tubegrab"], cwd=ROOT / "server", check=True)
     return exe
 
 
-INDEX_TABLES = {   # table → (columns, order): the Go indexer must build the same rows
+INDEX_TABLES = {   # table → (columns, order): the indexer must build these rows
     "files": ("*", "name"), "collections": ("key, section, updated, data", "key"), "dirs": ("*", "path"),
     "captions": ("rowid, text, name, start, i", "rowid"), "caption_state": ("*", "name"),
     "progress": ("*", "ref"), "plays": ("*", "ref"), "colors": ("*", "tv"),
 }
 
 
+def index_tables() -> dict:
+    import sqlite3
+    con = sqlite3.connect(LIB / ".meta" / "library.db")
+    con.row_factory = sqlite3.Row
+    try:
+        return {t: [dict(r) for r in con.execute(f"SELECT {c} FROM {t} ORDER BY {o}")] for t, (c, o) in INDEX_TABLES.items()}
+    finally:
+        con.close()
+
+
 def near_colour(a, b) -> bool:
-    """Placeholder colours within 4 per channel: Python averages the original or
-    its grid-sized copy, depending on which existed first (a noisy picture's two
-    averages differ by a few levels)."""
+    """Placeholder colours within 4 per channel (an average of the original or of
+    its grid-sized copy, depending on which existed first; ffmpeg versions differ too)."""
     if not (isinstance(a, str) and isinstance(b, str) and len(a) == len(b) == 7):
         return a == b
     return all(abs(int(a[i:i + 2], 16) - int(b[i:i + 2], 16)) <= 4 for i in (1, 3, 5))
 
 
-def compare_index() -> list[str]:
-    """Index the same library with the Go indexer and compare its database with Python's."""
-    import sqlite3
-    go_db = LIB.parent / f"{LIB.name}-go.db"
-    env = {**os.environ, "TUBEGRAB_DOWNLOADS": str(LIB), "TUBEGRAB_BASE": str(ROOT)}
-    subprocess.run([str(go_binary()), "-index-to", str(go_db)], env=env, check=True)
-    py, go = sqlite3.connect(LIB / ".meta" / "library.db"), sqlite3.connect(go_db)
-    py.row_factory = go.row_factory = sqlite3.Row
+def compare_index(want: dict, got: dict) -> list[str]:
     out = []
-    try:
-        for table, (cols, order) in INDEX_TABLES.items():
-            a = [dict(r) for r in py.execute(f"SELECT {cols} FROM {table} ORDER BY {order}")]
-            b = [dict(r) for r in go.execute(f"SELECT {cols} FROM {table} ORDER BY {order}")]
-            if len(a) != len(b):
-                out.append(f"index {table}: {len(a)} rows (Python) vs {len(b)} (Go)")
-            for x, y in zip(a, b):
-                for k in x:
-                    if table == "colors" and k == "color" and near_colour(x[k], y.get(k)):
-                        continue
-                    if x[k] != y.get(k) or type(x[k]) is not type(y.get(k)):
-                        what = x.get("name") or x.get("key") or x.get("path") or x.get("ref") or x.get("tv") or x.get("rowid")
-                        out.append(f"index {table} {what!r} {k}: {x[k]!r} vs {y.get(k)!r}")
-    finally:
-        py.close(), go.close()
-        for sfx in ("", "-wal", "-shm"):
-            Path(str(go_db) + sfx).unlink(missing_ok=True)
+    for table in INDEX_TABLES:
+        a, b = want.get(table, []), got.get(table, [])
+        if len(a) != len(b):
+            out.append(f"index {table}: {len(a)} rows expected, {len(b)} built")
+        for x, y in zip(a, b):
+            for k in x:
+                if table == "colors" and k == "color" and near_colour(x[k], y.get(k)):
+                    continue
+                if x[k] != y.get(k) or type(x[k]) is not type(y.get(k)):
+                    what = x.get("name") or x.get("key") or x.get("path") or x.get("ref") or x.get("tv") or x.get("rowid")
+                    out.append(f"index {table} {what!r} {k}: {x[k]!r} expected, {y.get(k)!r} built")
     return out
 
 
@@ -206,24 +102,6 @@ def free_port() -> int:
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
         return s.getsockname()[1]
-
-
-def start_go() -> tuple[subprocess.Popen, str]:
-    exe = go_binary()
-    port = free_port()
-    env = {**os.environ, "TUBEGRAB_BASE": str(ROOT), "TUBEGRAB_DOWNLOADS": str(LIB), "TUBEGRAB_PORT": str(port),
-           "TUBEGRAB_HOST": "127.0.0.1", "TUBEGRAB_OFFLINE": "1", "TUBEGRAB_HOUSEKEEPING": "0",
-           "TUBEGRAB_PYTHON": str(FAKE_PYTHON)}
-    proc = subprocess.Popen([str(exe)], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
-    base = f"http://127.0.0.1:{port}"
-    for _ in range(100):
-        try:
-            urllib.request.urlopen(base + "/api/progress", timeout=1)
-            return proc, base
-        except (urllib.error.URLError, ConnectionError):
-            time.sleep(0.05)
-    proc.kill()
-    raise SystemExit("the Go server didn't start: " + proc.stderr.read().decode())
 
 
 class Answer:
@@ -234,56 +112,43 @@ class Answer:
         return json.loads(self.body)
 
 
-def ask_python(client, url: str, headers: dict) -> Answer:
-    r = client.get(url, headers=headers)
-    return Answer(r.status_code, dict(r.headers), r.get_data())
-
-
-def ask_go(base: str, url: str, headers: dict) -> Answer:
-    req = urllib.request.Request(base + url, headers={"Accept-Encoding": "identity", **headers})
-    try:
-        with urllib.request.urlopen(req, timeout=30) as r:
-            return Answer(r.status, dict(r.headers), r.read())
-    except urllib.error.HTTPError as e:
-        return Answer(e.code, dict(e.headers), e.read())
-
-
-# Headers clients rely on. (ETag values and dates differ by design: each server
-# hashes its own bytes; revalidation is checked separately.)
+# Headers clients rely on. (ETag values and dates differ by design; revalidation
+# is checked on its own.)
 HEADERS = ("cache-control", "content-range", "accept-ranges", "content-disposition")
 HEADERS_IF_NOT_JSON = ("content-length",)
 
 
-def same_type(a: str, b: str) -> bool:
-    return (a or "").split(";")[0].strip() == (b or "").split(";")[0].strip()
+def record(a: Answer, ids: list[str] | None = None) -> dict:
+    """What is compared of an answer: status, type, the headers clients rely on,
+    and the body (JSON, normalised when ids are given; else its hash)."""
+    ctype = (a.headers.get("content-type") or "").split(";")[0].strip()
+    out = {"status": a.status, "type": ctype if a.status not in (204, 304, 416) else None}   # (no body, no type)
+    hdrs = HEADERS + (() if ctype == "application/json" else HEADERS_IF_NOT_JSON)
+    out["headers"] = {h: (a.headers[h].split(";")[0] if h == "content-disposition" else a.headers[h])
+                      for h in hdrs if h in a.headers}   # (inline; a filename only names a cached copy)
+    if a.status in (304, 416) or not a.body:
+        out["body"] = None
+    elif ctype == "application/json":
+        out["json"] = a.json() if ids is None else normalise(a.json(), ids)
+    else:
+        out["sha256"] = hashlib.sha256(a.body).hexdigest()
+    return out
 
 
-def compare(url: str, py: Answer, go: Answer, *, random_in: set | None = None) -> list[str]:
+def compare_answers(what: str, want: dict, got: dict, random_in: set | None = None) -> list[str]:
+    if want["status"] != got["status"]:
+        return [f"{what}: status {want['status']} expected, {got['status']} given"]
     out = []
-    if py.status != go.status:
-        return [f"status {py.status} (Python) vs {go.status} (Go)"]
-    if py.status in (304, 416):
-        pass
-    elif not same_type(py.headers.get("content-type"), go.headers.get("content-type")):
-        out.append(f"content-type {py.headers.get('content-type')!r} vs {go.headers.get('content-type')!r}")
-    is_json = (py.headers.get("content-type") or "").startswith("application/json")
-    for h in HEADERS + (() if is_json else HEADERS_IF_NOT_JSON):
-        pv, gv = py.headers.get(h), go.headers.get(h)
-        if h == "content-disposition" and pv and gv and pv.split(";")[0] == gv.split(";")[0]:
-            continue   # (inline; the filename part only names the cached copy)
-        if pv != gv:
-            out.append(f"{h}: {pv!r} vs {gv!r}")
-    if py.status == 416:
-        return out
-    if is_json:
-        pj, gj = py.json(), go.json()
-        if random_in is not None:
-            if pj.get("name") not in random_in or gj.get("name") not in random_in:
-                out.append(f"random pick outside {sorted(random_in)}: {pj} vs {gj}")
-        elif pj != gj:
-            out.append("JSON differs:\n" + json_diff(pj, gj))
-    elif py.body != go.body:
-        out.append(f"body differs ({len(py.body)} vs {len(go.body)} bytes)")
+    for k in ("type", "headers"):
+        if want.get(k) != got.get(k):
+            out.append(f"{what}: {k} {want.get(k)!r} expected, {got.get(k)!r} given")
+    if random_in is not None:
+        if not got.get("random"):
+            out.append(f"{what}: a random pick outside {sorted(map(str, random_in))}")
+    elif "json" in want and want["json"] != got.get("json"):
+        out.append(f"{what}: JSON differs (expected vs given):\n" + json_diff(want["json"], got.get("json")))
+    elif "sha256" in want and want["sha256"] != got.get("sha256"):
+        out.append(f"{what}: body differs")
     return out
 
 
@@ -307,14 +172,14 @@ def json_diff(a, b, path="$") -> str:
     return f"  {path}: {a!r} vs {b!r}\n" if a != b else ""
 
 
-def requests(fixture: dict) -> list[tuple[str, dict, dict]]:
+def requests() -> list[tuple[str, dict, dict]]:
     """(url, headers, options) for every check."""
     q = lambda s: urllib.parse.quote(s, safe="/?=&")
-    names = sorted(str(p.relative_to(LIB)) for p in LIB.rglob("*") if p.is_file() and ".meta" not in p.parts)
+    names = sorted(str(p.relative_to(FIXTURE)) for p in FIXTURE.rglob("*") if p.is_file() and ".meta" not in p.parts)
     album, singles = "Music/Björk/Post (1995)", "Music/Primus/Singles"
     out = [("/api/library", {}, {}), ("/api/progress", {}, {}), ("/api/favorites", {}, {}), ("/api/dislikes", {}, {}),
            ("/api/playlists", {}, {})]
-    for pid in fixture["pids"] + ["dddddddddd", "nope"]:
+    for pid in PLAYLIST_IDS + ["dddddddddd", "nope"]:
         out.append((f"/api/playlists/{pid}", {}, {}))
         out.append((f"/playlist-cover/{pid}", {}, {}))
         out.append((f"/playlist-cover/{pid}?v=1", {}, {}))
@@ -334,11 +199,11 @@ def requests(fixture: dict) -> list[tuple[str, dict, dict]]:
         out.append((q(f"/api/watch/{n}"), {}, {}))
         out.append((q(f"/api/transcript/{n}"), {}, {}))
         out.append((q(f"/api/lyrics/{n}"), {}, {}))
-        out.append((q(f"/thumb/{n}"), {}, {"go_first": True}))
-        out.append((q(f"/thumb/{n}?own=1&v=2"), {}, {"go_first": True}))
-        out.append((q(f"/thumb/{n}?full=1"), {}, {"go_first": True}))
+        out.append((q(f"/thumb/{n}"), {}, {}))
+        out.append((q(f"/thumb/{n}?own=1&v=2"), {}, {}))
+        out.append((q(f"/thumb/{n}?full=1"), {}, {}))
         out.append((q(f"/media/{n}"), {}, {}))
-    for pid in fixture["pids"]:
+    for pid in PLAYLIST_IDS:
         for n in names[:6]:
             out.append((q(f"/api/watch/{n}?list={pid}"), {}, {}))
     media = q("/media/Videos/Music Theory/Bass Clef Basics.mp4")
@@ -359,23 +224,10 @@ def requests(fixture: dict) -> list[tuple[str, dict, dict]]:
     return out
 
 
-def revalidation(client, base) -> list[str]:
-    """Each server's ETag, sent back to it, gets 304 and no body."""
-    bad = []
-    for url in ("/api/library", "/api/files?section=Music", "/api/playlists", "/api/favorites", "/api/progress"):
-        for who, ask in (("Python", lambda u, h: ask_python(client, u, h)), ("Go", lambda u, h: ask_go(base, u, h))):
-            first = ask(url, {})
-            tag = first.headers.get("etag")
-            again = ask(url, {"If-None-Match": tag or ""})
-            if not tag or again.status != 304 or again.body:
-                bad.append(f"{who} {url}: ETag {tag!r} gave {again.status} on revalidation")
-    return bad
-
 
 # ---------------------------------------------------------------- writes
-# Each server starts from the same library (snapshot, restore): the same writes
-# go to both, then their answers, the .meta files and a set of reads are
-# compared, with times and new ids normalised.
+# A script of writes from the library as the reads left it; its answers, the
+# .meta files and a set of reads afterwards, with times and new ids normalised.
 
 ARMY = "Music/Björk/Post (1995)/01 - Army of Me.m4a"
 HYPER = "Music/Björk/Post (1995)/02 - Hyper-ballad.m4a"
@@ -386,11 +238,7 @@ OLD = "Videos/Legacy/Old Upload [abcdefghijk].mp4"
 
 
 def jpeg_bytes() -> bytes:
-    f = LIB.parent / f"{LIB.name}-upload.jpg"
-    picture(f, "320x200")
-    b = f.read_bytes()
-    f.unlink()
-    return b
+    return (HERE / "upload.jpg").read_bytes()
 
 
 def write_steps() -> list[tuple]:
@@ -511,8 +359,8 @@ def run_writes(ask) -> dict:
     ids: list[str] = []
     jobs: list[str] = []
     answers = []
-    for method, url, payload, headers in write_steps():
-        url = url.format(**{f"P{i}": v for i, v in enumerate(ids)}, **{f"J{i}": v for i, v in enumerate(jobs)})
+    for method, template, payload, headers in write_steps():
+        url = template.format(**{f"P{i}": v for i, v in enumerate(ids)}, **{f"J{i}": v for i, v in enumerate(jobs)})
         if method == "WAIT":   # until no download is queued or running
             for _ in range(300):
                 listed = ask("GET", url, None, {}).json()["jobs"]
@@ -521,16 +369,18 @@ def run_writes(ask) -> dict:
                 time.sleep(0.05)
             continue
         a = ask(method, urllib.parse.quote(url, safe="/?=&"), payload, headers)
-        answers.append((method, url, a))
-        if method == "POST" and url == "/api/playlists" and a.status == 200:
+        answers.append((method, template, a))
+        if method == "POST" and template == "/api/playlists" and a.status == 200:
             ids.append(a.json()["playlist"]["id"])
-        if method == "POST" and url == "/api/download" and a.status == 200:
+        if method == "POST" and template == "/api/download" and a.status == 200:
             jobs.append(a.json()["job"]["id"])
     ids += jobs   # (normalised like playlist ids: <P…>)
     reads = [(u, ask("GET", urllib.parse.quote(u.format(**{f"P{i}": v for i, v in enumerate(ids)}), safe="/?=&"), None, {}))
              for u in READS_AFTER]
     files = {f: json.loads((LIB / ".meta" / f).read_text()) if (LIB / ".meta" / f).exists() else None for f in META_FILES}
-    return {"ids": ids, "answers": answers, "reads": reads, "files": files}
+    return {"answers": [{"method": m, "url": u, "answer": record(a, ids)} for m, u, a in answers],
+            "reads": [{"url": u, "answer": record(a, ids)} for u, a in reads],
+            "files": {f: normalise(v, ids) for f, v in files.items()}}
 
 
 COVER_NAME = __import__("re").compile(r"[0-9a-f]{10}\.jpg")
@@ -552,69 +402,54 @@ def normalise(v, ids: list[str]):
     return v
 
 
-EXPECTED_5XX = {("POST", "/api/lyrics/" + TOMMY)}   # LRCLIB is offline here: 502
 
 
-def compare_writes(py: dict, go: dict) -> list[str]:
+
+def write_checks(w: dict) -> list[str]:
+    """Agreeing with the recording on a failure is no pass: no server errors but
+    the one expected, and the downloads really ran."""
     out = []
-    for (method, url, a), (_, _, b) in zip(py["answers"], go["answers"]):
-        for who, x in (("Python", a), ("Go", b)):   # agreeing on a failure is no pass
-            if x.status >= 500 and (method, url) not in EXPECTED_5XX:
-                out.append(f"{method} {url}: {who} failed with {x.status}: {x.body[:300]!r}")
-        if a.status != b.status:
-            out.append(f"{method} {url}: status {a.status} (Python) vs {b.status} (Go): {a.body[:200]!r} vs {b.body[:200]!r}")
-        elif a.body and (a.headers.get("content-type") or "").startswith("application/json"):
-            x, y = normalise(a.json(), py["ids"]), normalise(b.json(), go["ids"])
-            if x != y:
-                out.append(f"{method} {url}: JSON differs:\n" + json_diff(x, y))
-        elif a.body != b.body:
-            out.append(f"{method} {url}: body {a.body[:100]!r} vs {b.body[:100]!r}")
-    for method, url, a in py["answers"]:   # the downloads really ran (agreeing on a broken worker is no pass)
-        if url == "/api/jobs" and a.status == 200:
-            got = sorted((j["url"], j["status"]) for j in a.json()["jobs"])
-            want = [("HTTPS://youtu.be/refused", "error"), ("https://youtu.be/fail", "error"),
-                    ("https://youtu.be/first-song", "complete")]
-            if got != want:
-                out.append(f"downloads ended {got}, expected {want}")
-    for (url, a), (_, b) in zip(py["reads"], go["reads"]):
-        x = normalise(a.json(), py["ids"]) if a.body else a.status
-        y = normalise(b.json(), go["ids"]) if b.body else b.status
-        if x != y:
-            out.append(f"after the writes, GET {url} differs:\n" + (json_diff(x, y) if isinstance(x, dict) else f"  {x!r} vs {y!r}"))
-    for f in META_FILES:
-        x, y = normalise(py["files"][f], py["ids"]), normalise(go["files"][f], go["ids"])
-        if x != y:
-            out.append(f"after the writes, .meta/{f} differs:\n" + json_diff(x, y))
+    for a in w["answers"]:
+        if a["answer"]["status"] >= 500 and (a["method"], a["url"]) not in EXPECTED_5XX:
+            out.append(f"{a['method']} {a['url']} failed with {a['answer']['status']}: {a['answer'].get('json')}")
+        if a["url"] == "/api/jobs" and a["answer"]["status"] == 200:
+            ended = sorted((j["url"], j["status"]) for j in a["answer"]["json"]["jobs"])
+            if ended != DOWNLOADS_END:
+                out.append(f"downloads ended {ended}, expected {DOWNLOADS_END}")
     return out
 
 
-def write_parity(client) -> list[str]:
-    snap = LIB.parent / f"{LIB.name}-snapshot"
-    shutil.copytree(LIB, snap, copy_function=shutil.copy2)
-    from tubegrab import index, jobs
-    index._indexer.flush = lambda timeout=8: index._indexer.sync()   # (no indexer thread here)
-    jobs.WORKER = [str(FAKE_PYTHON), "-m", "tubegrab.worker"]
-    jobs._tidy_when_idle = lambda: None   # (tidying is Python's either way; the Go server's is off here too)
-    index._indexer.kick = (lambda kick: lambda **ch: (kick(**ch), index._indexer.sync())[0])(index._indexer.kick)
+EXPECTED_5XX = {("POST", "/api/lyrics/" + TOMMY)}   # LRCLIB is offline here: 502
+DOWNLOADS_END = [("HTTPS://youtu.be/refused", "error"), ("https://youtu.be/fail", "error"),
+                 ("https://youtu.be/first-song", "complete")]
 
-    def ask_py(method, url, payload, headers):
-        if isinstance(payload, dict) and "file" in payload:
-            name, data = payload["file"]
-            r = client.open(url, method=method, headers=headers, content_type="multipart/form-data",
-                            data={**(payload.get("form") or {}), "file": (__import__("io").BytesIO(data), name)})
-        elif payload is None:
-            r = client.open(url, method=method, headers=headers)
-        else:
-            r = client.open(url, method=method, headers=headers, json=payload)
-        return Answer(r.status_code, dict(r.headers), r.get_data())
 
-    py = run_writes(ask_py)
-    shutil.rmtree(LIB)
-    shutil.copytree(snap, LIB, copy_function=shutil.copy2)
-    shutil.rmtree(snap)
-    proc, base = start_go()
+def compare_writes(want: dict, got: dict) -> list[str]:
+    out = []
+    for a, b in zip(want["answers"], got["answers"]):
+        out += compare_answers(f"{a['method']} {a['url']}", a["answer"], b["answer"])
+    for a, b in zip(want["reads"], got["reads"]):
+        out += compare_answers(f"after the writes, GET {a['url']}", a["answer"], b["answer"])
+    for f in META_FILES:
+        if want["files"].get(f) != got["files"].get(f):
+            out.append(f"after the writes, .meta/{f} differs (expected vs given):\n" + json_diff(want["files"].get(f), got["files"].get(f)))
+    return out
 
-    def ask_go_any(method, url, payload, headers):
+
+# ---------------------------------------------------------------- running a server
+
+def run_reads(ask) -> list[dict]:
+    out = []
+    for u, h, opts in requests():
+        a = record(ask("GET", u, None, h))
+        if "random_in" in opts and "json" in a:   # (a random pick: checked by membership, not recorded)
+            a = {**a, "json": None, "random": a["json"].get("name") in opts["random_in"]}
+        out.append({"url": u, "headers": h, "answer": a})
+    return out
+
+
+def http_ask(base: str):
+    def ask(method, url, payload, headers):
         data, h = None, {"Accept-Encoding": "identity", **headers}
         if isinstance(payload, dict) and "file" in payload:
             data, h["Content-Type"] = multipart(payload)
@@ -626,51 +461,85 @@ def write_parity(client) -> list[str]:
                 return Answer(r.status, dict(r.headers), r.read())
         except urllib.error.HTTPError as e:
             return Answer(e.code, dict(e.headers), e.read())
+    return ask
 
+
+def revalidation(ask) -> list[str]:
+    """An answer's ETag, sent back, gets 304 and no body."""
+    bad = []
+    for url in ("/api/library", "/api/files?section=Music", "/api/playlists", "/api/favorites", "/api/progress"):
+        tag = ask("GET", url, None, {}).headers.get("etag")
+        again = ask("GET", url, None, {"If-None-Match": tag or ""})
+        if not tag or again.status != 304 or again.body:
+            bad.append(f"{url}: ETag {tag!r} gave {again.status} on revalidation")
+    return bad
+
+
+def run_go() -> dict:
+    exe = go_binary()
+    env = {**os.environ, "TUBEGRAB_BASE": str(ROOT), "TUBEGRAB_DOWNLOADS": str(LIB), "TUBEGRAB_OFFLINE": "1",
+           "TUBEGRAB_HOUSEKEEPING": "0", "TUBEGRAB_PYTHON": str(FAKE_PYTHON)}
+    subprocess.run([str(exe), "-index-to", str(LIB / ".meta" / "library.db")], env=env, check=True)
+    tables = index_tables()
+    port = free_port()
+    proc = subprocess.Popen([str(exe)], env={**env, "TUBEGRAB_PORT": str(port), "TUBEGRAB_HOST": "127.0.0.1"},
+                            stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+    base = f"http://127.0.0.1:{port}"
     try:
-        go = run_writes(ask_go_any)
+        for _ in range(200):
+            try:
+                urllib.request.urlopen(base + "/api/progress", timeout=1)
+                break
+            except (urllib.error.URLError, ConnectionError):
+                time.sleep(0.05)
+        else:
+            raise SystemExit("the Go server didn't start: " + proc.stderr.read().decode())
+        ask = http_ask(base)
+        return {"index": tables, "reads": run_reads(ask), "revalidation": revalidation(ask), "writes": run_writes(ask)}
     finally:
         proc.kill()
-    return compare_writes(py, go)
+        exe.unlink(missing_ok=True)
+
+
+def save(results: dict) -> None:
+    GOLDEN.mkdir(exist_ok=True)
+    for part in ("index", "reads", "writes"):
+        (GOLDEN / f"{part}.json").write_text(json.dumps(results[part], ensure_ascii=False, indent=1, sort_keys=True) + "\n")
+
+
+def load() -> dict:
+    return {part: json.loads((GOLDEN / f"{part}.json").read_text()) for part in ("index", "reads", "writes")}
 
 
 def main() -> int:
-    fixture = build_library()
-    index_with_python()
-    from tubegrab import server
-    client = server.app.test_client()
-    failures = 0
-    for line in compare_index():
-        failures += 1
-        print("✗ " + line)
-    proc, base = start_go()
+    update = "--update" in sys.argv
+    build_library()
     try:
-        checks = requests(fixture)
-        for url, headers, opts in checks:
-            if opts.get("go_first"):   # the Python server then reuses the Go server's cached pictures
-                go = ask_go(base, url, headers)
-                py = ask_python(client, url, headers)
-            else:
-                py = ask_python(client, url, headers)
-                go = ask_go(base, url, headers)
-            diffs = compare(url, py, go, random_in=opts.get("random_in"))
-            if diffs:
-                failures += 1
-                print(f"✗ GET {urllib.parse.unquote(url)} {headers or ''}")
-                for d in diffs:
-                    print("   " + d.rstrip().replace("\n", "\n   "))
-        for line in revalidation(client, base):
-            failures += 1
-            print("✗ " + line)
-        proc.kill()
-        for line in write_parity(client):
-            failures += 1
-            print("✗ " + line.rstrip().replace("\n", "\n   "))
-        print(f"index tables, {len(checks)} reads and {len(write_steps())} writes compared, {failures} difference(s)")
+        got = run_go()
     finally:
-        proc.kill()
         shutil.rmtree(LIB, ignore_errors=True)
-        (LIB.parent / f"{LIB.name}-server").unlink(missing_ok=True)
+    failures = got["revalidation"] + write_checks(got["writes"])
+    if update:
+        for line in failures:
+            print("✗ " + line)
+        if failures:
+            print("not updating the goldens while these fail")
+            return 1
+        save(got)
+        print(f"goldens rewritten from the Go server ({len(got['reads'])} reads, {len(got['writes']['answers'])} writes): review the diff")
+        return 0
+    want = load()
+    failures += compare_index(want["index"], got["index"])
+    checks = requests()
+    if len(want["reads"]) != len(checks):
+        failures.append(f"{len(want['reads'])} reads recorded but {len(checks)} asked: record again (--update)")
+    for (url, headers, opts), a, b in zip(checks, want["reads"], got["reads"]):
+        failures += compare_answers(f"GET {urllib.parse.unquote(url)} {headers or ''}".rstrip(), a["answer"], b["answer"],
+                                    opts.get("random_in"))
+    failures += compare_writes(want["writes"], got["writes"])
+    for line in failures:
+        print("✗ " + line.rstrip().replace("\n", "\n   "))
+    print(f"index tables, {len(checks)} reads and {len(got['writes']['answers'])} writes compared, {len(failures)} difference(s)")
     return 1 if failures else 0
 
 

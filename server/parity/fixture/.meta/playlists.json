@@ -1,0 +1,42 @@
+{
+ "aaaaaaaaaa": {
+  "title": "Road",
+  "description": "for the car",
+  "notes": "## Notes\nloud",
+  "created": "2026-11-01T00:00:00",
+  "updated": "2026-11-02T00:00:00",
+  "cover": {
+   "item": "vid00000001:video"
+  },
+  "items": [
+   "bjork000001:audio",
+   "acdc0000001:audio",
+   "vid00000001:video",
+   "path:Music/Primus/Singles/Tommy the Cat.m4a",
+   "gone0000001:audio",
+   "bjork000002:audio"
+  ],
+  "song_notes": {
+   "acdc0000001:audio": "the bell",
+   "gone0000001:audio": "lost"
+  }
+ },
+ "bbbbbbbbbb": {
+  "title": "",
+  "items": [],
+  "cover": {
+   "upload": "v1"
+  },
+  "created": "2026-11-03T00:00:00",
+  "updated": null
+ },
+ "cccccccccc": {
+  "title": "Same time",
+  "items": [
+   "prim0000001:audio"
+  ],
+  "cover": null,
+  "created": "x",
+  "updated": "2026-11-02T00:00:00"
+ }
+}

@@ -1,0 +1,15 @@
+{
+ "Music/AC-DC/Back in Black (1980)": {
+  "title": "Back in Black",
+  "cover_file": "0123456789.jpg",
+  "fav": true
+ },
+ "Music/Björk/Post (1995)": {
+  "url": "https://example.com/post",
+  "dislike": true
+ },
+ "Videos/Music Theory": {
+  "title": "Music Theory",
+  "cover": "vid00000001"
+ }
+}

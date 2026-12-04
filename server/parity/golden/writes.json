@@ -1,0 +1,2609 @@
+{
+ "answers": [
+  {
+   "answer": {
+    "headers": {},
+    "json": {
+     "ok": true
+    },
+    "status": 200,
+    "type": "application/json"
+   },
+   "method": "POST",
+   "url": "/api/progress"
+  },
+  {
+   "answer": {
+    "headers": {},
+    "json": {
+     "ok": true
+    },
+    "status": 200,
+    "type": "application/json"
+   },
+   "method": "POST",
+   "url": "/api/progress"
+  },
+  {
+   "answer": {
+    "headers": {},
+    "json": {
+     "ok": true
+    },
+    "status": 200,
+    "type": "application/json"
+   },
+   "method": "POST",
+   "url": "/api/progress"
+  },
+  {
+   "answer": {
+    "headers": {},
+    "json": {
+     "ok": true
+    },
+    "status": 200,
+    "type": "application/json"
+   },
+   "method": "POST",
+   "url": "/api/progress"
+  },
+  {
+   "answer": {
+    "headers": {},
+    "json": {
+     "error": "Bad position."
+    },
+    "status": 400,
+    "type": "application/json"
+   },
+   "method": "POST",
+   "url": "/api/progress"
+  },
+  {
+   "answer": {
+    "headers": {},
+    "json": {
+     "error": "Bad position."
+    },
+    "status": 400,
+    "type": "application/json"
+   },
+   "method": "POST",
+   "url": "/api/progress"
+  },
+  {
+   "answer": {
+    "headers": {},
+    "json": {
+     "error": "Bad position."
+    },
+    "status": 400,
+    "type": "application/json"
+   },
+   "method": "POST",
+   "url": "/api/progress"
+  },
+  {
+   "answer": {
+    "headers": {},
+    "json": {
+     "error": "Bad position."
+    },
+    "status": 400,
+    "type": "application/json"
+   },
+   "method": "POST",
+   "url": "/api/progress"
+  },
+  {
+   "answer": {
+    "headers": {},
+    "json": {
+     "error": "File not found."
+    },
+    "status": 404,
+    "type": "application/json"
+   },
+   "method": "POST",
+   "url": "/api/progress"
+  },
+  {
+   "answer": {
+    "headers": {},
+    "json": {
+     "error": "File not found."
+    },
+    "status": 404,
+    "type": "application/json"
+   },
+   "method": "POST",
+   "url": "/api/progress"
+  },
+  {
+   "answer": {
+    "headers": {},
+    "json": {
+     "plays": 5
+    },
+    "status": 200,
+    "type": "application/json"
+   },
+   "method": "POST",
+   "url": "/api/played"
+  },
+  {
+   "answer": {
+    "headers": {},
+    "json": {
+     "plays": 6
+    },
+    "status": 200,
+    "type": "application/json"
+   },
+   "method": "POST",
+   "url": "/api/played"
+  },
+  {
+   "answer": {
+    "headers": {},
+    "json": {
+     "plays": 1
+    },
+    "status": 200,
+    "type": "application/json"
+   },
+   "method": "POST",
+   "url": "/api/played"
+  },
+  {
+   "answer": {
+    "headers": {},
+    "json": {
+     "error": "File not found."
+    },
+    "status": 404,
+    "type": "application/json"
+   },
+   "method": "POST",
+   "url": "/api/played"
+  },
+  {
+   "answer": {
+    "body": null,
+    "headers": {},
+    "status": 204,
+    "type": null
+   },
+   "method": "POST",
+   "url": "/api/playerlog"
+  },
+  {
+   "answer": {
+    "headers": {},
+    "json": {
+     "albums": [
+      "Music/AC-DC/Back in Black (1980)"
+     ],
+     "artists": [
+      "Primus",
+      "Björk"
+     ],
+     "songs": [
+      "bjork000002:audio",
+      "acdc0000001:audio",
+      "path:Music/Primus/Singles/Tommy the Cat.m4a"
+     ]
+    },
+    "status": 200,
+    "type": "application/json"
+   },
+   "method": "POST",
+   "url": "/api/favorites"
+  },
+  {
+   "answer": {
+    "headers": {},
+    "json": {
+     "albums": [
+      "Music/AC-DC/Back in Black (1980)"
+     ],
+     "artists": [
+      "Melvins",
+      "Primus",
+      "Björk"
+     ],
+     "songs": [
+      "bjork000002:audio",
+      "acdc0000001:audio",
+      "path:Music/Primus/Singles/Tommy the Cat.m4a"
+     ]
+    },
+    "status": 200,
+    "type": "application/json"
+   },
+   "method": "POST",
+   "url": "/api/favorites"
+  },
+  {
+   "answer": {
+    "headers": {},
+    "json": {
+     "albums": [
+      "Music/AC-DC/Back in Black (1980)",
+      "Music/Björk/Post (1995)"
+     ],
+     "artists": [
+      "Melvins",
+      "Primus",
+      "Björk"
+     ],
+     "songs": [
+      "bjork000002:audio",
+      "acdc0000001:audio",
+      "path:Music/Primus/Singles/Tommy the Cat.m4a"
+     ]
+    },
+    "status": 200,
+    "type": "application/json"
+   },
+   "method": "POST",
+   "url": "/api/favorites"
+  },
+  {
+   "answer": {
+    "headers": {},
+    "json": {
+     "albums": [
+      "Music/AC-DC/Back in Black (1980)",
+      "Music/Björk/Post (1995)"
+     ],
+     "artists": [
+      "Melvins",
+      "Primus",
+      "Björk"
+     ],
+     "songs": [
+      "bjork000002:audio",
+      "path:Music/Primus/Singles/Tommy the Cat.m4a"
+     ]
+    },
+    "status": 200,
+    "type": "application/json"
+   },
+   "method": "POST",
+   "url": "/api/favorites"
+  },
+  {
+   "answer": {
+    "headers": {},
+    "json": {
+     "albums": [],
+     "artists": [
+      "Primus",
+      "Nobody"
+     ],
+     "songs": []
+    },
+    "status": 200,
+    "type": "application/json"
+   },
+   "method": "POST",
+   "url": "/api/dislikes"
+  },
+  {
+   "answer": {
+    "headers": {},
+    "json": {
+     "albums": [],
+     "artists": [
+      "Primus",
+      "Nobody"
+     ],
+     "songs": []
+    },
+    "status": 200,
+    "type": "application/json"
+   },
+   "method": "POST",
+   "url": "/api/dislikes"
+  },
+  {
+   "answer": {
+    "headers": {},
+    "json": {
+     "error": "Bad item."
+    },
+    "status": 400,
+    "type": "application/json"
+   },
+   "method": "POST",
+   "url": "/api/favorites"
+  },
+  {
+   "answer": {
+    "headers": {},
+    "json": {
+     "error": "Bad item."
+    },
+    "status": 400,
+    "type": "application/json"
+   },
+   "method": "POST",
+   "url": "/api/favorites"
+  },
+  {
+   "answer": {
+    "headers": {},
+    "json": {
+     "error": "Album not found."
+    },
+    "status": 400,
+    "type": "application/json"
+   },
+   "method": "POST",
+   "url": "/api/favorites"
+  },
+  {
+   "answer": {
+    "headers": {},
+    "json": {
+     "error": "Song not found."
+    },
+    "status": 400,
+    "type": "application/json"
+   },
+   "method": "POST",
+   "url": "/api/favorites"
+  },
+  {
+   "answer": {
+    "headers": {},
+    "json": {
+     "playlist": {
+      "count": 3,
+      "cover_item": null,
+      "cover_tile": null,
+      "cover_upload": null,
+      "created": "<now>",
+      "description": "d",
+      "duration": 9.0,
+      "id": "<P0>",
+      "items": [
+       "Music/Primus/Singles/Tommy the Cat.m4a",
+       "Music/Björk/Post (1995)/01 - Army of Me.m4a",
+       "Videos/Music Theory/Bass Clef Basics.mp4"
+      ],
+      "mosaic": [
+       {
+        "color": null,
+        "kind": "audio",
+        "name": "Music/Primus/Singles/Tommy the Cat.m4a",
+        "tv": "<v>"
+       },
+       {
+        "color": "#827f83",
+        "kind": "audio",
+        "name": "Music/Björk/Post (1995)/01 - Army of Me.m4a",
+        "tv": "<v>"
+       },
+       {
+        "color": "#008080",
+        "kind": "video",
+        "name": "Videos/Music Theory/Bass Clef Basics.mp4",
+        "tv": "<v>"
+       }
+      ],
+      "notes": "",
+      "song_notes": {
+       "Music/Björk/Post (1995)/01 - Army of Me.m4a": "the one"
+      },
+      "title": "New list",
+      "updated": "<now>"
+     }
+    },
+    "status": 200,
+    "type": "application/json"
+   },
+   "method": "POST",
+   "url": "/api/playlists"
+  },
+  {
+   "answer": {
+    "headers": {},
+    "json": {
+     "playlist": {
+      "count": 0,
+      "cover_item": null,
+      "cover_tile": null,
+      "cover_upload": null,
+      "created": "<now>",
+      "description": "",
+      "duration": 0,
+      "id": "<P1>",
+      "items": [],
+      "mosaic": [],
+      "notes": "",
+      "song_notes": {},
+      "title": "5",
+      "updated": "<now>"
+     }
+    },
+    "status": 200,
+    "type": "application/json"
+   },
+   "method": "POST",
+   "url": "/api/playlists"
+  },
+  {
+   "answer": {
+    "headers": {},
+    "json": {
+     "error": "Some items weren't found."
+    },
+    "status": 400,
+    "type": "application/json"
+   },
+   "method": "POST",
+   "url": "/api/playlists"
+  },
+  {
+   "answer": {
+    "headers": {},
+    "json": {
+     "error": "Give the playlist a name."
+    },
+    "status": 400,
+    "type": "application/json"
+   },
+   "method": "POST",
+   "url": "/api/playlists"
+  },
+  {
+   "answer": {
+    "headers": {},
+    "json": {
+     "error": "Some items weren't found."
+    },
+    "status": 400,
+    "type": "application/json"
+   },
+   "method": "POST",
+   "url": "/api/playlists"
+  },
+  {
+   "answer": {
+    "headers": {},
+    "json": {
+     "error": "song_notes takes {name: text}."
+    },
+    "status": 400,
+    "type": "application/json"
+   },
+   "method": "POST",
+   "url": "/api/playlists"
+  },
+  {
+   "answer": {
+    "headers": {},
+    "json": {
+     "playlist": {
+      "count": 3,
+      "cover_item": null,
+      "cover_tile": null,
+      "cover_upload": null,
+      "created": "<now>",
+      "description": "d",
+      "duration": 9.0,
+      "id": "<P0>",
+      "items": [
+       "Music/Primus/Singles/Tommy the Cat.m4a",
+       "Music/Björk/Post (1995)/01 - Army of Me.m4a",
+       "Videos/Music Theory/Bass Clef Basics.mp4"
+      ],
+      "mosaic": [
+       {
+        "color": null,
+        "kind": "audio",
+        "name": "Music/Primus/Singles/Tommy the Cat.m4a",
+        "tv": "<v>"
+       },
+       {
+        "color": "#827f83",
+        "kind": "audio",
+        "name": "Music/Björk/Post (1995)/01 - Army of Me.m4a",
+        "tv": "<v>"
+       },
+       {
+        "color": "#008080",
+        "kind": "video",
+        "name": "Videos/Music Theory/Bass Clef Basics.mp4",
+        "tv": "<v>"
+       }
+      ],
+      "notes": "longer notes",
+      "song_notes": {
+       "Music/Björk/Post (1995)/01 - Army of Me.m4a": "the one"
+      },
+      "title": "Renamed",
+      "updated": "<now>"
+     }
+    },
+    "status": 200,
+    "type": "application/json"
+   },
+   "method": "PATCH",
+   "url": "/api/playlists/{P0}"
+  },
+  {
+   "answer": {
+    "headers": {},
+    "json": {
+     "playlist": {
+      "count": 2,
+      "cover_item": null,
+      "cover_tile": null,
+      "cover_upload": null,
+      "created": "<now>",
+      "description": "d",
+      "duration": 6.0,
+      "id": "<P0>",
+      "items": [
+       "Videos/Music Theory/Bass Clef Basics.mp4",
+       "Music/Primus/Singles/Tommy the Cat.m4a"
+      ],
+      "mosaic": [
+       {
+        "color": "#008080",
+        "kind": "video",
+        "name": "Videos/Music Theory/Bass Clef Basics.mp4",
+        "tv": "<v>"
+       },
+       {
+        "color": null,
+        "kind": "audio",
+        "name": "Music/Primus/Singles/Tommy the Cat.m4a",
+        "tv": "<v>"
+       }
+      ],
+      "notes": "longer notes",
+      "song_notes": {},
+      "title": "Renamed",
+      "updated": "<now>"
+     }
+    },
+    "status": 200,
+    "type": "application/json"
+   },
+   "method": "PATCH",
+   "url": "/api/playlists/{P0}"
+  },
+  {
+   "answer": {
+    "headers": {},
+    "json": {
+     "playlist": {
+      "count": 2,
+      "cover_item": "Music/Primus/Singles/Tommy the Cat.m4a",
+      "cover_tile": {
+       "color": null,
+       "kind": "audio",
+       "name": "Music/Primus/Singles/Tommy the Cat.m4a",
+       "tv": "<v>"
+      },
+      "cover_upload": null,
+      "created": "<now>",
+      "description": "d",
+      "duration": 6.0,
+      "id": "<P0>",
+      "items": [
+       "Videos/Music Theory/Bass Clef Basics.mp4",
+       "Music/Primus/Singles/Tommy the Cat.m4a"
+      ],
+      "mosaic": [
+       {
+        "color": "#008080",
+        "kind": "video",
+        "name": "Videos/Music Theory/Bass Clef Basics.mp4",
+        "tv": "<v>"
+       },
+       {
+        "color": null,
+        "kind": "audio",
+        "name": "Music/Primus/Singles/Tommy the Cat.m4a",
+        "tv": "<v>"
+       }
+      ],
+      "notes": "longer notes",
+      "song_notes": {},
+      "title": "Renamed",
+      "updated": "<now>"
+     }
+    },
+    "status": 200,
+    "type": "application/json"
+   },
+   "method": "PATCH",
+   "url": "/api/playlists/{P0}"
+  },
+  {
+   "answer": {
+    "headers": {},
+    "json": {
+     "playlist": {
+      "count": 2,
+      "cover_item": null,
+      "cover_tile": null,
+      "cover_upload": null,
+      "created": "<now>",
+      "description": "d",
+      "duration": 6.0,
+      "id": "<P0>",
+      "items": [
+       "Videos/Music Theory/Bass Clef Basics.mp4",
+       "Music/Primus/Singles/Tommy the Cat.m4a"
+      ],
+      "mosaic": [
+       {
+        "color": "#008080",
+        "kind": "video",
+        "name": "Videos/Music Theory/Bass Clef Basics.mp4",
+        "tv": "<v>"
+       },
+       {
+        "color": null,
+        "kind": "audio",
+        "name": "Music/Primus/Singles/Tommy the Cat.m4a",
+        "tv": "<v>"
+       }
+      ],
+      "notes": "longer notes",
+      "song_notes": {
+       "Music/Primus/Singles/Tommy the Cat.m4a": "cat"
+      },
+      "title": "Renamed",
+      "updated": "<now>"
+     }
+    },
+    "status": 200,
+    "type": "application/json"
+   },
+   "method": "PATCH",
+   "url": "/api/playlists/{P0}"
+  },
+  {
+   "answer": {
+    "headers": {},
+    "json": {
+     "error": "That item wasn't found."
+    },
+    "status": 400,
+    "type": "application/json"
+   },
+   "method": "PATCH",
+   "url": "/api/playlists/{P0}"
+  },
+  {
+   "answer": {
+    "headers": {},
+    "json": {
+     "error": "Some items weren't found."
+    },
+    "status": 400,
+    "type": "application/json"
+   },
+   "method": "PATCH",
+   "url": "/api/playlists/{P0}"
+  },
+  {
+   "answer": {
+    "headers": {},
+    "json": {
+     "error": "Give the playlist a name."
+    },
+    "status": 400,
+    "type": "application/json"
+   },
+   "method": "PATCH",
+   "url": "/api/playlists/{P0}"
+  },
+  {
+   "answer": {
+    "headers": {},
+    "json": {
+     "error": "Playlist not found."
+    },
+    "status": 404,
+    "type": "application/json"
+   },
+   "method": "PATCH",
+   "url": "/api/playlists/zzzzzzzzzz"
+  },
+  {
+   "answer": {
+    "headers": {},
+    "json": {
+     "playlist": {
+      "count": 2,
+      "cover_item": null,
+      "cover_tile": null,
+      "cover_upload": "<v>",
+      "created": "<now>",
+      "description": "d",
+      "duration": 6.0,
+      "id": "<P0>",
+      "items": [
+       "Videos/Music Theory/Bass Clef Basics.mp4",
+       "Music/Primus/Singles/Tommy the Cat.m4a"
+      ],
+      "mosaic": [
+       {
+        "color": "#008080",
+        "kind": "video",
+        "name": "Videos/Music Theory/Bass Clef Basics.mp4",
+        "tv": "<v>"
+       },
+       {
+        "color": null,
+        "kind": "audio",
+        "name": "Music/Primus/Singles/Tommy the Cat.m4a",
+        "tv": "<v>"
+       }
+      ],
+      "notes": "longer notes",
+      "song_notes": {
+       "Music/Primus/Singles/Tommy the Cat.m4a": "cat"
+      },
+      "title": "Renamed",
+      "updated": "<now>"
+     }
+    },
+    "status": 200,
+    "type": "application/json"
+   },
+   "method": "POST",
+   "url": "/api/playlists/{P0}/cover"
+  },
+  {
+   "answer": {
+    "headers": {},
+    "json": {
+     "error": "That file couldn't be read as an image (try a JPEG or PNG)."
+    },
+    "status": 400,
+    "type": "application/json"
+   },
+   "method": "POST",
+   "url": "/api/playlists/{P0}/cover"
+  },
+  {
+   "answer": {
+    "headers": {},
+    "json": {
+     "error": "Choose an image file."
+    },
+    "status": 400,
+    "type": "application/json"
+   },
+   "method": "POST",
+   "url": "/api/playlists/{P0}/cover"
+  },
+  {
+   "answer": {
+    "headers": {},
+    "json": {
+     "error": "Playlist not found."
+    },
+    "status": 404,
+    "type": "application/json"
+   },
+   "method": "POST",
+   "url": "/api/playlists/zzzzzzzzzz/cover"
+  },
+  {
+   "answer": {
+    "headers": {},
+    "json": {
+     "playlist": {
+      "count": 2,
+      "cover_item": "Videos/Music Theory/Bass Clef Basics.mp4",
+      "cover_tile": null,
+      "cover_upload": null,
+      "created": "2026-11-01T00:00:00",
+      "description": "for the car",
+      "duration": 6.0,
+      "id": "aaaaaaaaaa",
+      "items": [
+       "Music/AC-DC/Back in Black (1980)/01 - Hells Bells.m4a",
+       "Music/Björk/Post (1995)/01 - Army of Me.m4a"
+      ],
+      "mosaic": [
+       {
+        "color": "#00827f",
+        "kind": "audio",
+        "name": "Music/AC-DC/Back in Black (1980)/01 - Hells Bells.m4a",
+        "tv": "<v>"
+       },
+       {
+        "color": "#827f83",
+        "kind": "audio",
+        "name": "Music/Björk/Post (1995)/01 - Army of Me.m4a",
+        "tv": "<v>"
+       }
+      ],
+      "notes": "## Notes\nloud",
+      "song_notes": {
+       "Music/AC-DC/Back in Black (1980)/01 - Hells Bells.m4a": "the bell"
+      },
+      "title": "Road",
+      "updated": "<now>"
+     }
+    },
+    "status": 200,
+    "type": "application/json"
+   },
+   "method": "PATCH",
+   "url": "/api/playlists/aaaaaaaaaa"
+  },
+  {
+   "answer": {
+    "headers": {},
+    "json": {
+     "ok": true
+    },
+    "status": 200,
+    "type": "application/json"
+   },
+   "method": "DELETE",
+   "url": "/api/playlists/cccccccccc"
+  },
+  {
+   "answer": {
+    "headers": {},
+    "json": {
+     "error": "Playlist not found."
+    },
+    "status": 404,
+    "type": "application/json"
+   },
+   "method": "DELETE",
+   "url": "/api/playlists/cccccccccc"
+  },
+  {
+   "answer": {
+    "headers": {},
+    "json": {
+     "ok": true
+    },
+    "status": 200,
+    "type": "application/json"
+   },
+   "method": "POST",
+   "url": "/api/collections/cover"
+  },
+  {
+   "answer": {
+    "headers": {},
+    "json": {
+     "error": "That item isn't in this collection."
+    },
+    "status": 404,
+    "type": "application/json"
+   },
+   "method": "POST",
+   "url": "/api/collections/cover"
+  },
+  {
+   "answer": {
+    "headers": {},
+    "json": {
+     "error": "That item has no thumbnail to use."
+    },
+    "status": 400,
+    "type": "application/json"
+   },
+   "method": "POST",
+   "url": "/api/collections/cover"
+  },
+  {
+   "answer": {
+    "headers": {},
+    "json": {
+     "ok": true
+    },
+    "status": 200,
+    "type": "application/json"
+   },
+   "method": "POST",
+   "url": "/api/collections/cover/upload"
+  },
+  {
+   "answer": {
+    "headers": {},
+    "json": {
+     "ok": true
+    },
+    "status": 200,
+    "type": "application/json"
+   },
+   "method": "POST",
+   "url": "/api/collections/cover/upload"
+  },
+  {
+   "answer": {
+    "headers": {},
+    "json": {
+     "error": "That file couldn't be read as an image (try a JPEG or PNG)."
+    },
+    "status": 400,
+    "type": "application/json"
+   },
+   "method": "POST",
+   "url": "/api/collections/cover/upload"
+  },
+  {
+   "answer": {
+    "headers": {},
+    "json": {
+     "error": "Collection not found."
+    },
+    "status": 404,
+    "type": "application/json"
+   },
+   "method": "POST",
+   "url": "/api/collections/cover/upload"
+  },
+  {
+   "answer": {
+    "headers": {},
+    "json": {
+     "found": null
+    },
+    "status": 200,
+    "type": "application/json"
+   },
+   "method": "POST",
+   "url": "/api/lyrics/Music/Primus/Singles/Tommy the Cat.m4a"
+  },
+  {
+   "answer": {
+    "headers": {},
+    "json": {
+     "error": "File not found."
+    },
+    "status": 404,
+    "type": "application/json"
+   },
+   "method": "POST",
+   "url": "/api/lyrics/Music/nope.m4a"
+  },
+  {
+   "answer": {
+    "headers": {},
+    "json": {
+     "name": "Music/Unknown/Singles/Treble Clef.mp4"
+    },
+    "status": 200,
+    "type": "application/json"
+   },
+   "method": "POST",
+   "url": "/api/move"
+  },
+  {
+   "answer": {
+    "headers": {},
+    "json": {
+     "name": "Videos/Unknown/Tommy the Cat.m4a"
+    },
+    "status": 200,
+    "type": "application/json"
+   },
+   "method": "POST",
+   "url": "/api/move"
+  },
+  {
+   "answer": {
+    "headers": {},
+    "json": {
+     "key": "Playlists/Post"
+    },
+    "status": 200,
+    "type": "application/json"
+   },
+   "method": "POST",
+   "url": "/api/move"
+  },
+  {
+   "answer": {
+    "headers": {},
+    "json": {
+     "key": "Music/Unknown/Road Trip"
+    },
+    "status": 200,
+    "type": "application/json"
+   },
+   "method": "POST",
+   "url": "/api/move"
+  },
+  {
+   "answer": {
+    "headers": {},
+    "json": {
+     "error": "Move it to Music or Videos."
+    },
+    "status": 400,
+    "type": "application/json"
+   },
+   "method": "POST",
+   "url": "/api/move"
+  },
+  {
+   "answer": {
+    "headers": {},
+    "json": {
+     "error": "File not found."
+    },
+    "status": 404,
+    "type": "application/json"
+   },
+   "method": "POST",
+   "url": "/api/move"
+  },
+  {
+   "answer": {
+    "headers": {},
+    "json": {
+     "key": "Music/AC-DC/Back In Black (1980)",
+     "ok": true
+    },
+    "status": 200,
+    "type": "application/json"
+   },
+   "method": "POST",
+   "url": "/api/collections/edit"
+  },
+  {
+   "answer": {
+    "headers": {},
+    "json": {
+     "key": "Videos/Old Stuff",
+     "ok": true
+    },
+    "status": 200,
+    "type": "application/json"
+   },
+   "method": "POST",
+   "url": "/api/collections/edit"
+  },
+  {
+   "answer": {
+    "headers": {},
+    "json": {
+     "error": "A name is required."
+    },
+    "status": 400,
+    "type": "application/json"
+   },
+   "method": "POST",
+   "url": "/api/collections/edit"
+  },
+  {
+   "answer": {
+    "headers": {},
+    "json": {
+     "error": "Year must be four digits."
+    },
+    "status": 400,
+    "type": "application/json"
+   },
+   "method": "POST",
+   "url": "/api/collections/edit"
+  },
+  {
+   "answer": {
+    "headers": {},
+    "json": {
+     "ok": true
+    },
+    "status": 200,
+    "type": "application/json"
+   },
+   "method": "POST",
+   "url": "/api/files/delete"
+  },
+  {
+   "answer": {
+    "headers": {},
+    "json": {
+     "error": "File not found."
+    },
+    "status": 404,
+    "type": "application/json"
+   },
+   "method": "POST",
+   "url": "/api/files/delete"
+  },
+  {
+   "answer": {
+    "headers": {},
+    "json": {
+     "error": "That folder can't be deleted here."
+    },
+    "status": 400,
+    "type": "application/json"
+   },
+   "method": "POST",
+   "url": "/api/collections/delete"
+  },
+  {
+   "answer": {
+    "headers": {},
+    "json": {
+     "deleted": 1,
+     "ok": true
+    },
+    "status": 200,
+    "type": "application/json"
+   },
+   "method": "POST",
+   "url": "/api/collections/delete"
+  },
+  {
+   "answer": {
+    "headers": {},
+    "json": {
+     "error": "Collection not found."
+    },
+    "status": 404,
+    "type": "application/json"
+   },
+   "method": "POST",
+   "url": "/api/collections/delete"
+  },
+  {
+   "answer": {
+    "headers": {},
+    "json": {
+     "job": {
+      "created_at": "<now>",
+      "current_file": null,
+      "downloaded": 0,
+      "entry_count": null,
+      "error": null,
+      "eta": null,
+      "files": [],
+      "finished_at": null,
+      "format": "video",
+      "id": "<P2>",
+      "percent": null,
+      "playlist": true,
+      "playlist_count": null,
+      "playlist_index": null,
+      "speed": null,
+      "status": "queued",
+      "title": null,
+      "total": null,
+      "url": "https://youtu.be/first-song"
+     }
+    },
+    "status": 200,
+    "type": "application/json"
+   },
+   "method": "POST",
+   "url": "/api/download"
+  },
+  {
+   "answer": {
+    "headers": {},
+    "json": {
+     "job": {
+      "created_at": "<now>",
+      "current_file": null,
+      "downloaded": 0,
+      "entry_count": null,
+      "error": null,
+      "eta": null,
+      "files": [],
+      "finished_at": null,
+      "format": "audio",
+      "id": "<P3>",
+      "percent": null,
+      "playlist": false,
+      "playlist_count": null,
+      "playlist_index": null,
+      "speed": null,
+      "status": "queued",
+      "title": null,
+      "total": null,
+      "url": "https://youtu.be/fail"
+     }
+    },
+    "status": 200,
+    "type": "application/json"
+   },
+   "method": "POST",
+   "url": "/api/download"
+  },
+  {
+   "answer": {
+    "headers": {},
+    "json": {
+     "job": {
+      "created_at": "<now>",
+      "current_file": null,
+      "downloaded": 0,
+      "entry_count": null,
+      "error": null,
+      "eta": null,
+      "files": [],
+      "finished_at": null,
+      "format": "audio",
+      "id": "<P4>",
+      "percent": null,
+      "playlist": true,
+      "playlist_count": null,
+      "playlist_index": null,
+      "speed": null,
+      "status": "queued",
+      "title": null,
+      "total": null,
+      "url": "HTTPS://youtu.be/refused"
+     }
+    },
+    "status": 200,
+    "type": "application/json"
+   },
+   "method": "POST",
+   "url": "/api/download"
+  },
+  {
+   "answer": {
+    "headers": {},
+    "json": {
+     "error": "A URL is required."
+    },
+    "status": 400,
+    "type": "application/json"
+   },
+   "method": "POST",
+   "url": "/api/download"
+  },
+  {
+   "answer": {
+    "headers": {},
+    "json": {
+     "error": "URL must start with http:// or https://"
+    },
+    "status": 400,
+    "type": "application/json"
+   },
+   "method": "POST",
+   "url": "/api/download"
+  },
+  {
+   "answer": {
+    "headers": {},
+    "json": {
+     "error": "Unknown format."
+    },
+    "status": 400,
+    "type": "application/json"
+   },
+   "method": "POST",
+   "url": "/api/download"
+  },
+  {
+   "answer": {
+    "headers": {},
+    "json": {
+     "error": "Unknown format."
+    },
+    "status": 400,
+    "type": "application/json"
+   },
+   "method": "POST",
+   "url": "/api/download"
+  },
+  {
+   "answer": {
+    "headers": {},
+    "json": {
+     "error": "File not found."
+    },
+    "status": 404,
+    "type": "application/json"
+   },
+   "method": "POST",
+   "url": "/api/files/delete"
+  },
+  {
+   "answer": {
+    "headers": {},
+    "json": {
+     "ok": true
+    },
+    "status": 200,
+    "type": "application/json"
+   },
+   "method": "POST",
+   "url": "/api/jobs/{J0}/cancel"
+  },
+  {
+   "answer": {
+    "headers": {},
+    "json": {
+     "error": "Unknown job."
+    },
+    "status": 404,
+    "type": "application/json"
+   },
+   "method": "POST",
+   "url": "/api/jobs/nope/cancel"
+  },
+  {
+   "answer": {
+    "headers": {},
+    "json": {
+     "jobs": [
+      {
+       "created_at": "<now>",
+       "current_file": null,
+       "downloaded": 0,
+       "entry_count": null,
+       "error": "[youtube] x: Video unavailable",
+       "eta": null,
+       "files": [],
+       "finished_at": "<now>",
+       "format": "audio",
+       "id": "<P4>",
+       "percent": null,
+       "playlist": true,
+       "playlist_count": null,
+       "playlist_index": null,
+       "speed": null,
+       "status": "error",
+       "title": null,
+       "total": null,
+       "url": "HTTPS://youtu.be/refused"
+      },
+      {
+       "created_at": "<now>",
+       "current_file": null,
+       "downloaded": 0,
+       "entry_count": null,
+       "error": "The download stopped unexpectedly (exit code 3).",
+       "eta": null,
+       "files": [],
+       "finished_at": "<now>",
+       "format": "audio",
+       "id": "<P3>",
+       "percent": null,
+       "playlist": false,
+       "playlist_count": null,
+       "playlist_index": null,
+       "speed": null,
+       "status": "error",
+       "title": null,
+       "total": null,
+       "url": "https://youtu.be/fail"
+      },
+      {
+       "created_at": "<now>",
+       "current_file": null,
+       "downloaded": 4,
+       "entry_count": 1,
+       "error": null,
+       "eta": null,
+       "files": [
+        "Music/Fake Artist/Singles/first-song.m4a"
+       ],
+       "finished_at": "<now>",
+       "format": "video",
+       "id": "<P2>",
+       "percent": 100.0,
+       "playlist": true,
+       "playlist_count": null,
+       "playlist_index": null,
+       "speed": null,
+       "status": "complete",
+       "title": "Fake",
+       "total": 10,
+       "url": "https://youtu.be/first-song"
+      }
+     ]
+    },
+    "status": 200,
+    "type": "application/json"
+   },
+   "method": "GET",
+   "url": "/api/jobs"
+  }
+ ],
+ "files": {
+  "dislikes.json": {
+   "artists": [
+    "Primus",
+    "Nobody"
+   ],
+   "songs": []
+  },
+  "favorites.json": {
+   "artists": [
+    "Melvins",
+    "Björk"
+   ],
+   "songs": [
+    "bjork000002:audio",
+    "path:Music/Primus/Singles/Tommy the Cat.m4a"
+   ]
+  },
+  "folders.json": {
+   "Music/AC-DC/Back In Black (1980)": {
+    "cover_file": "<cover>",
+    "fav": true,
+    "title": "Back In Black"
+   },
+   "Playlists/Post": {
+    "cover": "bjork000001",
+    "title": "Post",
+    "url": "https://example.com/post"
+   }
+  },
+  "index.json": {
+   "acdc0000001:audio": "Music/AC-DC/Back In Black (1980)/01 - Hells Bells.m4a",
+   "bjork000001:audio": "Playlists/Post/001 - Army of Me.m4a",
+   "bjork000002:audio": "Playlists/Post/002 - Hyper-ballad.m4a"
+  },
+  "playlists.json": {
+   "<P0>": {
+    "cover": {
+     "upload": "<v>"
+    },
+    "created": "<now>",
+    "description": "d",
+    "items": [],
+    "notes": "longer notes",
+    "song_notes": {
+     "path:Music/Primus/Singles/Tommy the Cat.m4a": "cat"
+    },
+    "title": "Renamed",
+    "updated": "<now>"
+   },
+   "<P1>": {
+    "cover": null,
+    "created": "<now>",
+    "items": [],
+    "title": "5",
+    "updated": "<now>"
+   },
+   "aaaaaaaaaa": {
+    "cover": null,
+    "created": "2026-11-01T00:00:00",
+    "description": "for the car",
+    "items": [
+     "acdc0000001:audio",
+     "bjork000001:audio"
+    ],
+    "notes": "## Notes\nloud",
+    "song_notes": {
+     "acdc0000001:audio": "the bell"
+    },
+    "title": "Road",
+    "updated": "<now>"
+   },
+   "bbbbbbbbbb": {
+    "cover": {
+     "upload": "<v>"
+    },
+    "created": "2026-11-03T00:00:00",
+    "items": [],
+    "title": "",
+    "updated": null
+   }
+  },
+  "plays.json": {
+   "acdc0000001:audio": {
+    "last": "2026-11-21T10:00:00",
+    "n": 1
+   },
+   "bjork000001:audio": {
+    "last": "<now>",
+    "n": 6
+   },
+   "path:Music/Primus/Singles/Tommy the Cat.m4a": {
+    "last": "<now>",
+    "n": 1
+   }
+  },
+  "progress.json": {
+   "abcdefghijk:video": {
+    "at": "<now>",
+    "pos": 7.2,
+    "watched": false
+   },
+   "bjork000001:audio": {
+    "at": "<now>",
+    "pos": 0.0
+   },
+   "vid00000001:video": {
+    "at": "<now>",
+    "pos": 0.0,
+    "watched": true
+   }
+  }
+ },
+ "reads": [
+  {
+   "answer": {
+    "headers": {
+     "cache-control": "no-cache"
+    },
+    "json": {
+     "playlists": [
+      {
+       "count": 2,
+       "cover_item": null,
+       "cover_tile": null,
+       "cover_upload": null,
+       "created": "2026-11-01T00:00:00",
+       "description": "for the car",
+       "duration": 6.0,
+       "id": "aaaaaaaaaa",
+       "items": [
+        "Music/AC-DC/Back In Black (1980)/01 - Hells Bells.m4a",
+        "Playlists/Post/001 - Army of Me.m4a"
+       ],
+       "mosaic": [
+        {
+         "color": null,
+         "kind": "audio",
+         "name": "Music/AC-DC/Back In Black (1980)/01 - Hells Bells.m4a",
+         "tv": "<v>"
+        },
+        {
+         "color": "#827f83",
+         "kind": "audio",
+         "name": "Playlists/Post/001 - Army of Me.m4a",
+         "tv": "<v>"
+        }
+       ],
+       "title": "Road",
+       "updated": "<now>"
+      },
+      {
+       "count": 0,
+       "cover_item": null,
+       "cover_tile": null,
+       "cover_upload": "<v>",
+       "created": "<now>",
+       "description": "d",
+       "duration": 0,
+       "id": "<P0>",
+       "items": [],
+       "mosaic": [],
+       "title": "Renamed",
+       "updated": "<now>"
+      },
+      {
+       "count": 0,
+       "cover_item": null,
+       "cover_tile": null,
+       "cover_upload": null,
+       "created": "<now>",
+       "description": "",
+       "duration": 0,
+       "id": "<P1>",
+       "items": [],
+       "mosaic": [],
+       "title": "5",
+       "updated": "<now>"
+      },
+      {
+       "count": 0,
+       "cover_item": null,
+       "cover_tile": null,
+       "cover_upload": "<v>",
+       "created": "2026-11-03T00:00:00",
+       "description": "",
+       "duration": 0,
+       "id": "bbbbbbbbbb",
+       "items": [],
+       "mosaic": [],
+       "title": "Untitled",
+       "updated": null
+      }
+     ]
+    },
+    "status": 200,
+    "type": "application/json"
+   },
+   "url": "/api/playlists"
+  },
+  {
+   "answer": {
+    "headers": {
+     "cache-control": "no-cache"
+    },
+    "json": {
+     "playlist": {
+      "count": 0,
+      "cover_item": null,
+      "cover_tile": null,
+      "cover_upload": "<v>",
+      "created": "<now>",
+      "description": "d",
+      "duration": 0,
+      "files": [],
+      "id": "<P0>",
+      "items": [],
+      "mosaic": [],
+      "notes": "longer notes",
+      "song_notes": {},
+      "title": "Renamed",
+      "updated": "<now>"
+     }
+    },
+    "status": 200,
+    "type": "application/json"
+   },
+   "url": "/api/playlists/{P0}"
+  },
+  {
+   "answer": {
+    "headers": {
+     "cache-control": "no-cache"
+    },
+    "json": {
+     "playlist": {
+      "count": 2,
+      "cover_item": null,
+      "cover_tile": null,
+      "cover_upload": null,
+      "created": "2026-11-01T00:00:00",
+      "description": "for the car",
+      "duration": 6.0,
+      "files": [
+       {
+        "album": "Back In Black",
+        "art": "<cover>",
+        "artist": "AC/DC",
+        "collection": "Music/AC-DC/Back In Black (1980)",
+        "color": null,
+        "duration": 3.0,
+        "height": null,
+        "id": "acdc0000001",
+        "index": 1,
+        "kind": "audio",
+        "last_played": "2026-11-21T10:00:00",
+        "lyrics": "synced",
+        "mtime": 1767225626.0,
+        "name": "Music/AC-DC/Back In Black (1980)/01 - Hells Bells.m4a",
+        "plays": 1,
+        "section": "Music",
+        "size": 26722,
+        "subs": false,
+        "title": "Hells Bells",
+        "tv": "<v>",
+        "upload_date": null,
+        "uploader": null,
+        "url": null,
+        "year": "1980"
+       },
+       {
+        "album": "Post",
+        "art": null,
+        "artist": "Björk",
+        "collection": "Playlists/Post",
+        "color": "#827f83",
+        "duration": 3.0,
+        "height": null,
+        "id": "bjork000001",
+        "index": 1,
+        "kind": "audio",
+        "last_played": "<now>",
+        "lyrics": null,
+        "mtime": 1767225630.0,
+        "name": "Playlists/Post/001 - Army of Me.m4a",
+        "plays": 6,
+        "section": "Playlists",
+        "size": 196297,
+        "subs": false,
+        "title": "Army of Me",
+        "tv": "<v>",
+        "upload_date": null,
+        "uploader": null,
+        "url": null,
+        "year": "1995"
+       }
+      ],
+      "id": "aaaaaaaaaa",
+      "items": [
+       "Music/AC-DC/Back In Black (1980)/01 - Hells Bells.m4a",
+       "Playlists/Post/001 - Army of Me.m4a"
+      ],
+      "mosaic": [
+       {
+        "color": null,
+        "kind": "audio",
+        "name": "Music/AC-DC/Back In Black (1980)/01 - Hells Bells.m4a",
+        "tv": "<v>"
+       },
+       {
+        "color": "#827f83",
+        "kind": "audio",
+        "name": "Playlists/Post/001 - Army of Me.m4a",
+        "tv": "<v>"
+       }
+      ],
+      "notes": "## Notes\nloud",
+      "song_notes": {
+       "Music/AC-DC/Back In Black (1980)/01 - Hells Bells.m4a": "the bell"
+      },
+      "title": "Road",
+      "updated": "<now>"
+     }
+    },
+    "status": 200,
+    "type": "application/json"
+   },
+   "url": "/api/playlists/aaaaaaaaaa"
+  },
+  {
+   "answer": {
+    "headers": {
+     "cache-control": "no-cache"
+    },
+    "json": {
+     "albums": [
+      "Music/AC-DC/Back In Black (1980)"
+     ],
+     "artists": [
+      "Melvins",
+      "Björk"
+     ],
+     "songs": [
+      "bjork000002:audio",
+      "path:Music/Primus/Singles/Tommy the Cat.m4a"
+     ]
+    },
+    "status": 200,
+    "type": "application/json"
+   },
+   "url": "/api/favorites"
+  },
+  {
+   "answer": {
+    "headers": {
+     "cache-control": "no-cache"
+    },
+    "json": {
+     "albums": [],
+     "artists": [
+      "Primus",
+      "Nobody"
+     ],
+     "songs": []
+    },
+    "status": 200,
+    "type": "application/json"
+   },
+   "url": "/api/dislikes"
+  },
+  {
+   "answer": {
+    "headers": {
+     "cache-control": "no-cache"
+    },
+    "json": {},
+    "status": 200,
+    "type": "application/json"
+   },
+   "url": "/api/progress"
+  },
+  {
+   "answer": {
+    "headers": {
+     "cache-control": "no-cache"
+    },
+    "json": {
+     "collections": [
+      {
+       "art": null,
+       "artist": "Unknown",
+       "count": 1,
+       "cover_url": null,
+       "covers": [
+        {
+         "color": null,
+         "name": "Music/Unknown/Singles/Treble Clef.mp4",
+         "tv": "<v>"
+        }
+       ],
+       "duration": 3.0,
+       "first": "Music/Unknown/Singles/Treble Clef.mp4",
+       "genres": [],
+       "key": "Music/Unknown/Singles",
+       "kind": "singles",
+       "section": "Music",
+       "size": 30850,
+       "title": "Singles",
+       "updated": 1767225645.0,
+       "url": null,
+       "year": null
+      },
+      {
+       "art": null,
+       "artist": "Unknown",
+       "count": 2,
+       "cover_url": null,
+       "covers": [
+        {
+         "color": null,
+         "name": "Music/Unknown/Road Trip/01 - Leaving.mp4",
+         "tv": "<v>"
+        },
+        {
+         "color": null,
+         "name": "Music/Unknown/Road Trip/02 - Arriving.mp4",
+         "tv": "<v>"
+        }
+       ],
+       "duration": 6.0,
+       "first": "Music/Unknown/Road Trip/01 - Leaving.mp4",
+       "genres": [],
+       "key": "Music/Unknown/Road Trip",
+       "kind": "album",
+       "section": "Music",
+       "size": 164344,
+       "title": "Road Trip",
+       "updated": 1767225639.0,
+       "url": null,
+       "year": null
+      },
+      {
+       "art": null,
+       "artist": null,
+       "count": 1,
+       "cover_url": null,
+       "covers": [
+        {
+         "color": null,
+         "name": "Videos/Unknown/Tommy the Cat.m4a",
+         "tv": "<v>"
+        }
+       ],
+       "duration": 3.0,
+       "first": "Videos/Unknown/Tommy the Cat.m4a",
+       "genres": [],
+       "key": "Videos/Unknown",
+       "kind": "channel",
+       "section": "Videos",
+       "size": 25898,
+       "title": "Unknown",
+       "updated": 1767225635.0,
+       "url": null,
+       "year": null
+      },
+      {
+       "art": null,
+       "artist": "Primus",
+       "count": 1,
+       "cover_url": null,
+       "covers": [
+        {
+         "color": null,
+         "name": "Music/Primus/Singles/Jerry Was a Race Car Driver [prim0000001].m4a",
+         "tv": "<v>"
+        }
+       ],
+       "duration": 3.0,
+       "first": "Music/Primus/Singles/Jerry Was a Race Car Driver [prim0000001].m4a",
+       "genres": [],
+       "key": "Music/Primus/Singles",
+       "kind": "singles",
+       "section": "Music",
+       "size": 25814,
+       "title": "Singles",
+       "updated": 1767225634.0,
+       "url": null,
+       "year": null
+      },
+      {
+       "art": "bjork000001",
+       "artist": null,
+       "count": 2,
+       "cover_url": null,
+       "covers": [
+        {
+         "color": "#827f83",
+         "name": "Playlists/Post/001 - Army of Me.m4a",
+         "tv": "<v>"
+        },
+        {
+         "color": "#008081",
+         "name": "Playlists/Post/002 - Hyper-ballad.m4a",
+         "tv": "<v>"
+        }
+       ],
+       "duration": 6.0,
+       "first": "Playlists/Post/001 - Army of Me.m4a",
+       "genres": [],
+       "key": "Playlists/Post",
+       "kind": "playlist",
+       "section": "Playlists",
+       "size": 392520,
+       "title": "Post",
+       "updated": 1767225631.0,
+       "url": "https://example.com/post",
+       "year": null
+      },
+      {
+       "art": "<cover>",
+       "artist": "AC-DC",
+       "count": 2,
+       "cover_url": "/collection-cover/<cover>",
+       "covers": [
+        {
+         "color": null,
+         "name": "Music/AC-DC/Back In Black (1980)/01 - Hells Bells.m4a",
+         "tv": "<v>"
+        },
+        {
+         "color": null,
+         "name": "Music/AC-DC/Back In Black (1980)/02 - Shoot to Thrill.m4a",
+         "tv": "<v>"
+        }
+       ],
+       "duration": 6.0,
+       "first": "Music/AC-DC/Back In Black (1980)/01 - Hells Bells.m4a",
+       "genres": [],
+       "key": "Music/AC-DC/Back In Black (1980)",
+       "kind": "album",
+       "section": "Music",
+       "size": 53372,
+       "title": "Back In Black",
+       "updated": 1767225627.0,
+       "url": null,
+       "year": "1980"
+      },
+      {
+       "art": null,
+       "artist": "Fake Artist",
+       "count": 1,
+       "cover_url": null,
+       "covers": [
+        {
+         "color": null,
+         "name": "Music/Fake Artist/Singles/first-song.m4a",
+         "tv": "<v>"
+        }
+       ],
+       "duration": 0,
+       "first": "Music/Fake Artist/Singles/first-song.m4a",
+       "genres": [],
+       "key": "Music/Fake Artist/Singles",
+       "kind": "singles",
+       "section": "Music",
+       "size": 45,
+       "title": "Singles",
+       "updated": 1700000000.0,
+       "url": null,
+       "year": null
+      }
+     ],
+     "dir": "/tmp/tubegrab-parity",
+     "ready": true,
+     "stats": {
+      "music": {
+       "audio": 4,
+       "count": 7,
+       "duration": 18.0,
+       "size": 274425
+      },
+      "videos": {
+       "audio": 3,
+       "count": 3,
+       "duration": 9.0,
+       "size": 418418
+      }
+     },
+     "watched": {}
+    },
+    "status": 200,
+    "type": "application/json"
+   },
+   "url": "/api/library"
+  },
+  {
+   "answer": {
+    "headers": {
+     "cache-control": "no-cache"
+    },
+    "json": {
+     "files": [
+      {
+       "album": "Post",
+       "art": null,
+       "artist": "Björk",
+       "collection": "Playlists/Post",
+       "color": "#827f83",
+       "duration": 3.0,
+       "height": null,
+       "id": "bjork000001",
+       "index": 1,
+       "kind": "audio",
+       "last_played": "<now>",
+       "lyrics": null,
+       "mtime": 1767225630.0,
+       "name": "Playlists/Post/001 - Army of Me.m4a",
+       "plays": 6,
+       "section": "Playlists",
+       "size": 196297,
+       "subs": false,
+       "title": "Army of Me",
+       "tv": "<v>",
+       "upload_date": null,
+       "uploader": null,
+       "url": null,
+       "year": "1995"
+      },
+      {
+       "album": "Back In Black",
+       "art": "<cover>",
+       "artist": "AC/DC",
+       "collection": "Music/AC-DC/Back In Black (1980)",
+       "color": null,
+       "duration": 3.0,
+       "height": null,
+       "id": "acdc0000001",
+       "index": 1,
+       "kind": "audio",
+       "last_played": "2026-11-21T10:00:00",
+       "lyrics": "synced",
+       "mtime": 1767225626.0,
+       "name": "Music/AC-DC/Back In Black (1980)/01 - Hells Bells.m4a",
+       "plays": 1,
+       "section": "Music",
+       "size": 26722,
+       "subs": false,
+       "title": "Hells Bells",
+       "tv": "<v>",
+       "upload_date": null,
+       "uploader": null,
+       "url": null,
+       "year": "1980"
+      },
+      {
+       "album": null,
+       "art": "<cover>",
+       "artist": "AC-DC",
+       "collection": "Music/AC-DC/Back In Black (1980)",
+       "color": null,
+       "duration": 3.0,
+       "height": null,
+       "id": null,
+       "index": 2,
+       "kind": "audio",
+       "last_played": null,
+       "lyrics": null,
+       "mtime": 1767225627.0,
+       "name": "Music/AC-DC/Back In Black (1980)/02 - Shoot to Thrill.m4a",
+       "plays": 0,
+       "section": "Music",
+       "size": 26650,
+       "subs": false,
+       "title": "Shoot to Thrill",
+       "tv": "<v>",
+       "upload_date": null,
+       "uploader": null,
+       "url": null,
+       "year": null
+      },
+      {
+       "album": null,
+       "art": null,
+       "artist": "Fake Artist",
+       "collection": "Music/Fake Artist/Singles",
+       "color": null,
+       "duration": null,
+       "height": null,
+       "id": null,
+       "index": null,
+       "kind": "audio",
+       "last_played": null,
+       "lyrics": null,
+       "mtime": 1700000000.0,
+       "name": "Music/Fake Artist/Singles/first-song.m4a",
+       "plays": 0,
+       "section": "Music",
+       "size": 45,
+       "subs": false,
+       "title": "first-song",
+       "tv": "<v>",
+       "upload_date": null,
+       "uploader": null,
+       "url": null,
+       "year": null
+      },
+      {
+       "album": null,
+       "art": null,
+       "artist": "Primus",
+       "collection": "Music/Primus/Singles",
+       "color": null,
+       "duration": 3.0,
+       "height": null,
+       "id": "prim0000001",
+       "index": null,
+       "kind": "audio",
+       "last_played": null,
+       "lyrics": "plain",
+       "mtime": 1767225634.0,
+       "name": "Music/Primus/Singles/Jerry Was a Race Car Driver [prim0000001].m4a",
+       "plays": 0,
+       "section": "Music",
+       "size": 25814,
+       "subs": false,
+       "title": "Jerry Was a Race Car Driver",
+       "tv": "<v>",
+       "upload_date": null,
+       "uploader": null,
+       "url": null,
+       "year": null
+      },
+      {
+       "album": null,
+       "art": null,
+       "artist": "Unknown",
+       "collection": "Music/Unknown/Road Trip",
+       "color": null,
+       "duration": 3.0,
+       "height": 180,
+       "id": null,
+       "index": 1,
+       "kind": "video",
+       "last_played": null,
+       "lyrics": null,
+       "mtime": 1767225638.0,
+       "name": "Music/Unknown/Road Trip/01 - Leaving.mp4",
+       "plays": 0,
+       "section": "Music",
+       "size": 82172,
+       "subs": false,
+       "title": "Leaving",
+       "tv": "<v>",
+       "upload_date": null,
+       "uploader": null,
+       "url": null,
+       "year": null
+      },
+      {
+       "album": null,
+       "art": null,
+       "artist": "Unknown",
+       "collection": "Music/Unknown/Road Trip",
+       "color": null,
+       "duration": 3.0,
+       "height": 180,
+       "id": null,
+       "index": 2,
+       "kind": "video",
+       "last_played": null,
+       "lyrics": null,
+       "mtime": 1767225639.0,
+       "name": "Music/Unknown/Road Trip/02 - Arriving.mp4",
+       "plays": 0,
+       "section": "Music",
+       "size": 82172,
+       "subs": false,
+       "title": "Arriving",
+       "tv": "<v>",
+       "upload_date": null,
+       "uploader": null,
+       "url": null,
+       "year": null
+      },
+      {
+       "album": null,
+       "art": null,
+       "artist": "Unknown",
+       "collection": "Music/Unknown/Singles",
+       "color": null,
+       "duration": 3.0,
+       "height": 180,
+       "id": null,
+       "index": null,
+       "kind": "video",
+       "last_played": null,
+       "lyrics": null,
+       "mtime": 1767225645.0,
+       "name": "Music/Unknown/Singles/Treble Clef.mp4",
+       "plays": 0,
+       "section": "Music",
+       "size": 30850,
+       "subs": false,
+       "title": "Treble Clef",
+       "tv": "<v>",
+       "upload_date": null,
+       "uploader": null,
+       "url": null,
+       "year": null
+      },
+      {
+       "album": "Post",
+       "art": null,
+       "artist": "Björk",
+       "collection": "Playlists/Post",
+       "color": "#008081",
+       "duration": 3.0,
+       "height": null,
+       "id": "bjork000002",
+       "index": 2,
+       "kind": "audio",
+       "last_played": null,
+       "lyrics": null,
+       "mtime": 1767225631.0,
+       "name": "Playlists/Post/002 - Hyper-ballad.m4a",
+       "plays": 0,
+       "section": "Playlists",
+       "size": 196223,
+       "subs": false,
+       "title": "Hyper-ballad",
+       "tv": "<v>",
+       "upload_date": null,
+       "uploader": null,
+       "url": null,
+       "year": "1995"
+      },
+      {
+       "album": null,
+       "art": null,
+       "artist": null,
+       "collection": "Videos/Unknown",
+       "color": null,
+       "duration": 3.0,
+       "height": null,
+       "id": null,
+       "index": null,
+       "kind": "audio",
+       "last_played": null,
+       "lyrics": null,
+       "mtime": 1767225635.0,
+       "name": "Videos/Unknown/Tommy the Cat.m4a",
+       "plays": 0,
+       "section": "Videos",
+       "size": 25898,
+       "subs": false,
+       "title": "Tommy the Cat",
+       "tv": "<v>",
+       "upload_date": null,
+       "uploader": null,
+       "url": null,
+       "year": null
+      }
+     ],
+     "total": 10
+    },
+    "status": 200,
+    "type": "application/json"
+   },
+   "url": "/api/files?sort=plays"
+  },
+  {
+   "answer": {
+    "headers": {
+     "cache-control": "no-cache"
+    },
+    "json": {
+     "files": [
+      {
+       "album": "Post",
+       "art": null,
+       "artist": "Björk",
+       "collection": "Playlists/Post",
+       "color": "#008081",
+       "duration": 3.0,
+       "height": null,
+       "id": "bjork000002",
+       "index": 2,
+       "kind": "audio",
+       "last_played": null,
+       "lyrics": null,
+       "mtime": 1767225631.0,
+       "name": "Playlists/Post/002 - Hyper-ballad.m4a",
+       "plays": 0,
+       "section": "Playlists",
+       "size": 196223,
+       "subs": false,
+       "title": "Hyper-ballad",
+       "tv": "<v>",
+       "upload_date": null,
+       "uploader": null,
+       "url": null,
+       "year": "1995"
+      }
+     ],
+     "total": 1
+    },
+    "status": 200,
+    "type": "application/json"
+   },
+   "url": "/api/files?fav=1"
+  },
+  {
+   "answer": {
+    "headers": {
+     "cache-control": "no-cache"
+    },
+    "json": {
+     "files": [
+      {
+       "album": "Post",
+       "art": null,
+       "artist": "Björk",
+       "collection": "Playlists/Post",
+       "color": "#827f83",
+       "duration": 3.0,
+       "height": null,
+       "id": "bjork000001",
+       "index": 1,
+       "kind": "audio",
+       "last_played": "<now>",
+       "lyrics": null,
+       "mtime": 1767225630.0,
+       "name": "Playlists/Post/001 - Army of Me.m4a",
+       "plays": 6,
+       "section": "Playlists",
+       "size": 196297,
+       "subs": false,
+       "title": "Army of Me",
+       "tv": "<v>",
+       "upload_date": null,
+       "uploader": null,
+       "url": null,
+       "year": "1995"
+      },
+      {
+       "album": null,
+       "art": null,
+       "artist": "Unknown",
+       "collection": "Music/Unknown/Road Trip",
+       "color": null,
+       "duration": 3.0,
+       "height": 180,
+       "id": null,
+       "index": 2,
+       "kind": "video",
+       "last_played": null,
+       "lyrics": null,
+       "mtime": 1767225639.0,
+       "name": "Music/Unknown/Road Trip/02 - Arriving.mp4",
+       "plays": 0,
+       "section": "Music",
+       "size": 82172,
+       "subs": false,
+       "title": "Arriving",
+       "tv": "<v>",
+       "upload_date": null,
+       "uploader": null,
+       "url": null,
+       "year": null
+      },
+      {
+       "album": null,
+       "art": null,
+       "artist": "Fake Artist",
+       "collection": "Music/Fake Artist/Singles",
+       "color": null,
+       "duration": null,
+       "height": null,
+       "id": null,
+       "index": null,
+       "kind": "audio",
+       "last_played": null,
+       "lyrics": null,
+       "mtime": 1700000000.0,
+       "name": "Music/Fake Artist/Singles/first-song.m4a",
+       "plays": 0,
+       "section": "Music",
+       "size": 45,
+       "subs": false,
+       "title": "first-song",
+       "tv": "<v>",
+       "upload_date": null,
+       "uploader": null,
+       "url": null,
+       "year": null
+      },
+      {
+       "album": "Back In Black",
+       "art": "<cover>",
+       "artist": "AC/DC",
+       "collection": "Music/AC-DC/Back In Black (1980)",
+       "color": null,
+       "duration": 3.0,
+       "height": null,
+       "id": "acdc0000001",
+       "index": 1,
+       "kind": "audio",
+       "last_played": "2026-11-21T10:00:00",
+       "lyrics": "synced",
+       "mtime": 1767225626.0,
+       "name": "Music/AC-DC/Back In Black (1980)/01 - Hells Bells.m4a",
+       "plays": 1,
+       "section": "Music",
+       "size": 26722,
+       "subs": false,
+       "title": "Hells Bells",
+       "tv": "<v>",
+       "upload_date": null,
+       "uploader": null,
+       "url": null,
+       "year": "1980"
+      },
+      {
+       "album": "Post",
+       "art": null,
+       "artist": "Björk",
+       "collection": "Playlists/Post",
+       "color": "#008081",
+       "duration": 3.0,
+       "height": null,
+       "id": "bjork000002",
+       "index": 2,
+       "kind": "audio",
+       "last_played": null,
+       "lyrics": null,
+       "mtime": 1767225631.0,
+       "name": "Playlists/Post/002 - Hyper-ballad.m4a",
+       "plays": 0,
+       "section": "Playlists",
+       "size": 196223,
+       "subs": false,
+       "title": "Hyper-ballad",
+       "tv": "<v>",
+       "upload_date": null,
+       "uploader": null,
+       "url": null,
+       "year": "1995"
+      },
+      {
+       "album": null,
+       "art": null,
+       "artist": "Primus",
+       "collection": "Music/Primus/Singles",
+       "color": null,
+       "duration": 3.0,
+       "height": null,
+       "id": "prim0000001",
+       "index": null,
+       "kind": "audio",
+       "last_played": null,
+       "lyrics": "plain",
+       "mtime": 1767225634.0,
+       "name": "Music/Primus/Singles/Jerry Was a Race Car Driver [prim0000001].m4a",
+       "plays": 0,
+       "section": "Music",
+       "size": 25814,
+       "subs": false,
+       "title": "Jerry Was a Race Car Driver",
+       "tv": "<v>",
+       "upload_date": null,
+       "uploader": null,
+       "url": null,
+       "year": null
+      },
+      {
+       "album": null,
+       "art": null,
+       "artist": "Unknown",
+       "collection": "Music/Unknown/Road Trip",
+       "color": null,
+       "duration": 3.0,
+       "height": 180,
+       "id": null,
+       "index": 1,
+       "kind": "video",
+       "last_played": null,
+       "lyrics": null,
+       "mtime": 1767225638.0,
+       "name": "Music/Unknown/Road Trip/01 - Leaving.mp4",
+       "plays": 0,
+       "section": "Music",
+       "size": 82172,
+       "subs": false,
+       "title": "Leaving",
+       "tv": "<v>",
+       "upload_date": null,
+       "uploader": null,
+       "url": null,
+       "year": null
+      },
+      {
+       "album": null,
+       "art": "<cover>",
+       "artist": "AC-DC",
+       "collection": "Music/AC-DC/Back In Black (1980)",
+       "color": null,
+       "duration": 3.0,
+       "height": null,
+       "id": null,
+       "index": 2,
+       "kind": "audio",
+       "last_played": null,
+       "lyrics": null,
+       "mtime": 1767225627.0,
+       "name": "Music/AC-DC/Back In Black (1980)/02 - Shoot to Thrill.m4a",
+       "plays": 0,
+       "section": "Music",
+       "size": 26650,
+       "subs": false,
+       "title": "Shoot to Thrill",
+       "tv": "<v>",
+       "upload_date": null,
+       "uploader": null,
+       "url": null,
+       "year": null
+      },
+      {
+       "album": null,
+       "art": null,
+       "artist": null,
+       "collection": "Videos/Unknown",
+       "color": null,
+       "duration": 3.0,
+       "height": null,
+       "id": null,
+       "index": null,
+       "kind": "audio",
+       "last_played": null,
+       "lyrics": null,
+       "mtime": 1767225635.0,
+       "name": "Videos/Unknown/Tommy the Cat.m4a",
+       "plays": 0,
+       "section": "Videos",
+       "size": 25898,
+       "subs": false,
+       "title": "Tommy the Cat",
+       "tv": "<v>",
+       "upload_date": null,
+       "uploader": null,
+       "url": null,
+       "year": null
+      },
+      {
+       "album": null,
+       "art": null,
+       "artist": "Unknown",
+       "collection": "Music/Unknown/Singles",
+       "color": null,
+       "duration": 3.0,
+       "height": 180,
+       "id": null,
+       "index": null,
+       "kind": "video",
+       "last_played": null,
+       "lyrics": null,
+       "mtime": 1767225645.0,
+       "name": "Music/Unknown/Singles/Treble Clef.mp4",
+       "plays": 0,
+       "section": "Music",
+       "size": 30850,
+       "subs": false,
+       "title": "Treble Clef",
+       "tv": "<v>",
+       "upload_date": null,
+       "uploader": null,
+       "url": null,
+       "year": null
+      }
+     ],
+     "total": 10
+    },
+    "status": 200,
+    "type": "application/json"
+   },
+   "url": "/api/files?sort=title"
+  }
+ ]
+}
