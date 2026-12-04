@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 
 	"tubegrab/internal/config"
@@ -137,6 +138,10 @@ func Truthy(v any) bool {
 	case json.Number:
 		f, _ := x.Float64()
 		return f != 0
+	case int:
+		return x != 0
+	case int64:
+		return x != 0
 	case string:
 		return x != ""
 	case []any:
@@ -208,4 +213,30 @@ func ForgetGoneFolders(p *config.Paths) {
 	if gone {
 		WriteJSON(p, p.Folders, folders)
 	}
+}
+
+var tempStem = regexp.MustCompile(`\.(f\d+|temp)$`) // yt-dlp's pre-merge streams and merge temp files
+
+// Media: every media file in the library (hidden folders, .meta and yt-dlp's
+// temporary files left out), as absolute paths.
+func Media(p *config.Paths) []string {
+	var out []string
+	filepath.WalkDir(p.Downloads, func(path string, d os.DirEntry, err error) error {
+		if err != nil {
+			return nil
+		}
+		name := d.Name()
+		if d.IsDir() {
+			if path != p.Downloads && strings.HasPrefix(name, ".") {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		ext := filepath.Ext(name)
+		if config.IsMedia(name) && !strings.HasPrefix(name, ".") && !tempStem.MatchString(strings.TrimSuffix(name, ext)) {
+			out = append(out, path)
+		}
+		return nil
+	})
+	return out
 }

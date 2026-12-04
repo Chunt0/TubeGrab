@@ -35,6 +35,10 @@ func Text(v any) *string {
 		s = PyNumber(x)
 	case float64:
 		s = strconv.FormatFloat(x, 'g', -1, 64)
+	case int:
+		s = strconv.Itoa(x)
+	case int64:
+		s = strconv.FormatInt(x, 10)
 	case bool:
 		s = "0"
 		if x {
@@ -96,6 +100,12 @@ func Float(v any) *float64 {
 		}
 	case float64:
 		return &x
+	case int:
+		f := float64(x)
+		return &f
+	case int64:
+		f := float64(x)
+		return &f
 	}
 	return nil
 }
@@ -132,4 +142,11 @@ func Sum(xs []float64) float64 {
 		total += c
 	}
 	return total
+}
+
+// DecodeInto decodes JSON keeping numbers as json.Number.
+func DecodeInto(raw []byte, v any) {
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.UseNumber()
+	_ = dec.Decode(v)
 }

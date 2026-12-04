@@ -7,12 +7,15 @@
 //	meta         the .meta store: index.json, folders.json, per-video metadata
 //	naming       names for library things
 //	files        safe library paths, collection kinds
+//	tags         tags, covers and lyrics written into songs (ffmpeg)
 //	db           the SQLite library index: schema, connections, row output
 //	images       thumbnails, covers, grid-sized copies
 //	transcripts  captions → timed text
-//	lyrics       synced and plain lyrics
+//	lyrics       synced and plain lyrics, looked up on LRCLIB
 //	playlists    your playlists
 //	favorites    hearted and disliked artists, albums and songs
+//	albums       recognising fan-upload playlists as albums (MusicBrainz)
+//	genres       album and artist genres (MusicBrainz)
 //	index        the background indexer
 //	python       the Python helpers: downloads, reorganising by the filing rules
 //	jobs         downloads: the queue, a worker process per job, status
@@ -24,4 +27,4 @@
 package internal
 
 // Layers is the order above, for layers_test.go.
-var Layers = []string{"config", "events", "meta", "naming", "files", "db", "images", "transcripts", "lyrics", "playlists", "favorites", "index", "python", "jobs", "api"}
+var Layers = []string{"config", "events", "meta", "naming", "files", "tags", "db", "images", "transcripts", "lyrics", "playlists", "favorites", "albums", "genres", "index", "python", "jobs", "api"}

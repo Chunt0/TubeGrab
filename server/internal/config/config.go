@@ -29,9 +29,11 @@ type Paths struct {
 	Cookies   string
 	DB        string // the SQLite index
 
-	// MetaLock guards every read-modify-write of the .meta JSON files, across
-	// this server and the Python download workers.
+	// MetaLock guards every read-modify-write of the .meta JSON files.
 	MetaLock *SharedLock
+	// AlbumsLock guards albums.json; MBLock paces MusicBrainz (its file's mtime is
+	// the last request); TidyLock: one reorganisation of the library at a time.
+	AlbumsLock, MBLock, TidyLock *SharedLock
 }
 
 // Load reads TUBEGRAB_DOWNLOADS, TUBEGRAB_BASE and TUBEGRAB_COOKIES.
@@ -61,21 +63,24 @@ func Load() (*Paths, error) {
 	}
 	p := &Paths{
 		Base: base, Downloads: dl, Meta: meta,
-		Index:     filepath.Join(meta, "index.json"),
-		Folders:   filepath.Join(meta, "folders.json"),
-		Thumbs:    filepath.Join(meta, "thumbs"),
-		Small:     filepath.Join(meta, "thumbs", "sm"),
-		Playlists: filepath.Join(meta, "playlists.json"),
-		PLCovers:  filepath.Join(meta, "playlists"),
-		Covers:    filepath.Join(meta, "covers"),
-		Favorites: filepath.Join(meta, "favorites.json"),
-		Dislikes:  filepath.Join(meta, "dislikes.json"),
-		Plays:     filepath.Join(meta, "plays.json"),
-		Progress:  filepath.Join(meta, "progress.json"),
-		WebDist:   filepath.Join(base, "web", "dist"),
-		Cookies:   cookies,
-		DB:        filepath.Join(meta, "library.db"),
-		MetaLock:  NewSharedLock(meta, ".meta.lock"),
+		Index:      filepath.Join(meta, "index.json"),
+		Folders:    filepath.Join(meta, "folders.json"),
+		Thumbs:     filepath.Join(meta, "thumbs"),
+		Small:      filepath.Join(meta, "thumbs", "sm"),
+		Playlists:  filepath.Join(meta, "playlists.json"),
+		PLCovers:   filepath.Join(meta, "playlists"),
+		Covers:     filepath.Join(meta, "covers"),
+		Favorites:  filepath.Join(meta, "favorites.json"),
+		Dislikes:   filepath.Join(meta, "dislikes.json"),
+		Plays:      filepath.Join(meta, "plays.json"),
+		Progress:   filepath.Join(meta, "progress.json"),
+		WebDist:    filepath.Join(base, "web", "dist"),
+		Cookies:    cookies,
+		DB:         filepath.Join(meta, "library.db"),
+		MetaLock:   NewSharedLock(meta, ".meta.lock"),
+		AlbumsLock: NewSharedLock(meta, ".albums.lock"),
+		MBLock:     NewSharedLock(meta, ".musicbrainz.lock"),
+		TidyLock:   NewSharedLock(meta, ".tidy.lock"),
 	}
 	for _, d := range []string{p.Downloads, p.Meta, p.Thumbs, p.PLCovers, p.Covers, p.Small} {
 		if err := os.MkdirAll(d, 0o755); err != nil {
@@ -84,6 +89,10 @@ func Load() (*Paths, error) {
 	}
 	return p, nil
 }
+
+// Offline: TUBEGRAB_OFFLINE=1 (checks and tests) keeps MusicBrainz, LRCLIB and
+// the Cover Art Archive from being asked.
+func Offline() bool { return os.Getenv("TUBEGRAB_OFFLINE") == "1" }
 
 // Port the server listens on (TUBEGRAB_PORT, default 8765) and its host.
 func Addr() string {
