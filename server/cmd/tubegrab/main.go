@@ -1,8 +1,9 @@
-// Command tubegrab is the TubeGrab server: the library, its index and the API.
-// Downloads run in Python worker processes (python -m tubegrab.worker).
+// Command tubegrab is the TubeGrab server: the library, its index, the API and
+// the downloads (through the yt-dlp program).
 //
 //	tubegrab                      serve (TUBEGRAB_PORT, default 8765)
 //	tubegrab -index-to FILE       index the library once into FILE and exit (for checks)
+//	tubegrab grab …               queue downloads on a server (grab -h)
 package main
 
 import (
@@ -22,6 +23,7 @@ import (
 	"tubegrab/internal/db"
 	"tubegrab/internal/events"
 	"tubegrab/internal/genres"
+	"tubegrab/internal/grab"
 	"tubegrab/internal/images"
 	"tubegrab/internal/index"
 	"tubegrab/internal/jobs"
@@ -31,6 +33,10 @@ import (
 )
 
 func main() {
+	if len(os.Args) > 1 && os.Args[1] == "grab" {
+		st, _ := os.Stdin.Stat()
+		os.Exit(grab.Main(os.Args[2:], os.Stdin, st != nil && st.Mode()&os.ModeCharDevice != 0, os.Stdout, os.Stderr))
+	}
 	log.SetFlags(0)
 	log.SetPrefix("[tubegrab] ")
 	indexTo := flag.String("index-to", "", "index the library once into this database file and exit")

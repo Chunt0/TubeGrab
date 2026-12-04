@@ -5,12 +5,12 @@ description: Make or change playlists from the user's TubeGrab music library (th
 
 # Playlists from the TubeGrab library
 
-The library lives on the NAS; `tg.py` (next to this file) reads it and makes
+The library lives on the NAS; `tg` (next to this file) reads it and makes
 playlists through TubeGrab's API. Playlists only point at files: making one
 costs nothing and never touches the music.
 
 ```sh
-TG="python3 ~/.claude/skills/playlist/tg.py"   # (or this skill's folder)
+TG=~/.claude/skills/playlist/tg   # (or this skill's folder; it builds itself on first use)
 $TG stats                 # start here: size, genres, decades, most played, favorites, playlists
 $TG songs -h              # every filter
 ```
@@ -91,7 +91,7 @@ while listening, so keep them short and worth reading:
 
 On agent-sandbox a service has listened to every song (CLAP, MERT and
 Essentia's Discogs models) and learns the user's taste from their hearts,
-dislikes and plays. Every `tg.py` taste command first picks up new marks and
+dislikes and plays. Every `tg` taste command first picks up new marks and
 retrains, so the model is always current; new albums are embedded minutes
 after they download. The user's goal: sort through a big library and find
 what they actually like, by marking songs as they listen.
@@ -158,4 +158,4 @@ When they ask you to clean up or delete what they disliked:
   address is behind a login a script can't pass.
 - "genres known for 0 of N": the NAS fetches them in the background after a
   start or a download (one request a second); try again later.
-- The API itself (for anything `tg.py` doesn't do): see `reference.md`.
+- The API itself (for anything `tg` doesn't do): see `reference.md`.

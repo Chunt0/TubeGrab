@@ -1,0 +1,10 @@
+#!/bin/sh
+# The playlist skill's tool: server/cmd/tg (tg -h), built into server/bin when
+# the build is missing or older than the code.
+root=$(cd -P "$(dirname "$(readlink -f "$0")")/../../.." && pwd)
+exe="$root/server/bin/tg"
+if [ ! -x "$exe" ] || [ -n "$(find "$root/server/cmd/tg" "$root/server/go.mod" -newer "$exe" -print -quit)" ]; then
+    go=$(command -v go || echo "$HOME/.local/go/bin/go")
+    (cd "$root/server" && "$go" build -o bin/tg ./cmd/tg) >&2 || exit 1
+fi
+exec "$exe" "$@"

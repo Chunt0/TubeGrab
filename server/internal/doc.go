@@ -24,7 +24,8 @@
 //	python       the Python helpers: downloads, reorganising by the filing rules
 //	jobs         downloads: the queue, a worker process per job, status
 //	api          HTTP: routes, compression, the built UI
-//	testlib      a throwaway library for tests
+//	grab         the command-line client (tubegrab grab): queue downloads on a server
+//	testlib      a throwaway library and a fake yt-dlp for tests
 //
 // It mirrors the Python package's map in tubegrab/__init__.py, which the Go
 // server replaces area by area; the download worker (tubegrab/worker.py, which
@@ -32,4 +33,4 @@
 package internal
 
 // Layers is the order above, for layers_test.go.
-var Layers = []string{"config", "events", "meta", "naming", "files", "tags", "ytdlp", "db", "images", "transcripts", "lyrics", "playlists", "favorites", "albums", "genres", "moves", "maintenance", "download", "index", "python", "jobs", "api", "testlib"}
+var Layers = []string{"config", "events", "meta", "naming", "files", "tags", "ytdlp", "db", "images", "transcripts", "lyrics", "playlists", "favorites", "albums", "genres", "moves", "maintenance", "download", "index", "python", "jobs", "api", "grab", "testlib"}

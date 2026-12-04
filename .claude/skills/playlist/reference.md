@@ -62,7 +62,7 @@ never copy or change the music. The web page for a playlist is `/p/<id>`.
 
 ## The taste service (agent-sandbox only)
 
-`tg.py`'s taste commands call a separate service at `$TASTE_URL`
+`tg`'s taste commands call a separate service at `$TASTE_URL`
 (default `http://127.0.0.1:8766`; code in `taste/`, see `taste/README.md`).
 JSON in and out; every question first refreshes marks and plays from TubeGrab.
 
