@@ -17,7 +17,7 @@ import (
 
 // pyNum is a number written as Python writes it: an int as is, a float always
 // with a fraction or exponent ("3.0", "1e+16"). Collection records are compared
-// as text, so the Go and Python indexers must write the same text.
+// as text (the parity goldens hold the Python indexer's text).
 type pyNum struct {
 	f       float64
 	isFloat bool

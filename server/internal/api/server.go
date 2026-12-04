@@ -1,6 +1,6 @@
-// Package api: the HTTP server. Routes answer exactly as the Python server's
-// did (tubegrab/api/), so the UI, bin/grab, the playlist skill and the taste
-// service don't notice the switch.
+// Package api: the HTTP server. Its answers are pinned by the parity goldens
+// (server/parity), first recorded from the Python server it replaced, so the
+// UI, grab, the playlist skill and the taste service can rely on them.
 package api
 
 import (

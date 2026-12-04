@@ -1,5 +1,5 @@
 // Package config: paths, file types and download formats, from the environment
-// (the same variables the Python server reads).
+// (TUBEGRAB_DOWNLOADS, TUBEGRAB_PORT…).
 package config
 
 import (

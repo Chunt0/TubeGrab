@@ -17,13 +17,10 @@ import (
 	"tubegrab/internal/config"
 )
 
-// Executable: TUBEGRAB_YTDLP, else the checkout's .venv (development), else yt-dlp on PATH.
+// Executable: TUBEGRAB_YTDLP, else yt-dlp on PATH.
 func Executable(p *config.Paths) string {
 	if x := os.Getenv("TUBEGRAB_YTDLP"); x != "" {
 		return x
-	}
-	if venv := filepath.Join(p.Base, ".venv", "bin", "yt-dlp"); exists(venv) {
-		return venv
 	}
 	return "yt-dlp"
 }

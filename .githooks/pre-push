@@ -1,25 +1,8 @@
 #!/usr/bin/env bash
-# A push deploys to the NAS: run the tests and the UI type check first.
-# Skip in an emergency with `git push --no-verify`.
+# A push deploys to the NAS: run the checks first. Skip in an emergency with
+# `git push --no-verify`.
 set -uo pipefail
 cd "$(git rev-parse --show-toplevel)"
-
-if [ ! -x .venv/bin/python ] || ! .venv/bin/python -c "import pytest, pyflakes" 2>/dev/null; then
-    echo "pre-push: no test setup. Run: ./run.sh once, then .venv/bin/pip install -r requirements-dev.txt" >&2
-    exit 1
-fi
-
-echo "pre-push: checking for undefined and unused names…"
-if ! .venv/bin/python -m pyflakes tubegrab tests server/parity/parity.py; then
-    echo "pre-push: pyflakes found problems, not pushing." >&2
-    exit 1
-fi
-
-echo "pre-push: running tests…"
-if ! .venv/bin/python -m pytest; then
-    echo "pre-push: tests failed, not pushing." >&2
-    exit 1
-fi
 
 if command -v bun >/dev/null && [ -d web/node_modules ]; then
     echo "pre-push: type-checking the UI…"
@@ -29,26 +12,19 @@ if command -v bun >/dev/null && [ -d web/node_modules ]; then
     fi
 fi
 
-# The Go server (server/), replacing the Python one area by area.
 GO=$(command -v go || echo "$HOME/.local/go/bin/go")
 if [ ! -x "$GO" ]; then
     echo "pre-push: Go is not installed (https://go.dev/dl, unpacked to ~/.local/go)." >&2
     exit 1
 fi
-echo "pre-push: vetting and testing the Go server…"
+if ! command -v ffmpeg >/dev/null; then
+    echo "pre-push: ffmpeg is needed for the tests." >&2
+    exit 1
+fi
+# go test ./... includes the parity check (server/parity): the server's answers
+# against the recorded ones.
+echo "pre-push: vetting and testing the server…"
 if ! (cd server && "$GO" vet ./... && "$GO" test ./...); then
     echo "pre-push: Go checks failed, not pushing." >&2
     exit 1
 fi
-
-echo "pre-push: comparing the Go server's answers with the Python server's…"
-if ! command -v ffmpeg >/dev/null; then
-    echo "pre-push: ffmpeg is needed for the parity check." >&2
-    exit 1
-fi
-if ! out=$(PATH="$(dirname "$GO"):$PATH" .venv/bin/python server/parity/parity.py 2>&1); then
-    printf '%s\n' "$out" | grep -v '^\[tubegrab\]' | grep -E '^(✗|   |[0-9]+ requests)' >&2
-    echo "pre-push: the Go server answers differently, not pushing." >&2
-    exit 1
-fi
-printf '%s\n' "$out" | tail -1

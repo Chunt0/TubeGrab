@@ -7,11 +7,10 @@ import (
 	"syscall"
 )
 
-// SharedLock guards a set of .meta files across processes: the server and the
-// Python download workers (tubegrab/worker.py) read-modify-write the same files.
-// It is the Go side of tubegrab.config.SharedLock: a mutex for this process's
-// goroutines plus a flock of the same .meta/<name> file the workers lock.
-// Unlike the Python one it is not re-entrant: take it once, at the outermost call.
+// SharedLock guards a set of .meta files across processes (a second server on
+// the same library, a one-off -index-to run): a mutex for this process's
+// goroutines plus a flock of .meta/<name>. It is not re-entrant: take it once,
+// at the outermost call.
 type SharedLock struct {
 	path string
 	mu   sync.Mutex

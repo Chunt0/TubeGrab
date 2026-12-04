@@ -4,7 +4,6 @@ import (
 	"bufio"
 	"os"
 	"os/exec"
-	"path/filepath"
 	"testing"
 	"time"
 )
@@ -47,26 +46,5 @@ func TestLockHoldsAcrossProcesses(t *testing.T) {
 	holder.Env = append(os.Environ(), "HOLD_LOCK_IN="+dir)
 	if w := waitedFor(t, holder, dir); w < 500*time.Millisecond {
 		t.Errorf("took the lock after %v while another process held it", w)
-	}
-}
-
-// The Python download workers lock the same file the same way (tubegrab.config.SharedLock).
-func TestLockHoldsAgainstThePythonWorkers(t *testing.T) {
-	py := filepath.Join("..", "..", "..", ".venv", "bin", "python")
-	if _, err := os.Stat(py); err != nil {
-		t.Skip("no Python environment (../.venv)")
-	}
-	lib := t.TempDir()
-	holder := exec.Command(py, "-c", `
-import sys, time
-sys.path.insert(0, sys.argv[1])
-from tubegrab.config import _meta_lock
-with _meta_lock:
-    print("held", flush=True)
-    time.sleep(1)
-`, filepath.Join("..", "..", ".."))
-	holder.Env = append(os.Environ(), "TUBEGRAB_DOWNLOADS="+lib)
-	if w := waitedFor(t, holder, filepath.Join(lib, ".meta")); w < 500*time.Millisecond {
-		t.Errorf("took the lock after %v while a Python worker held it", w)
 	}
 }

@@ -12,7 +12,7 @@ TubeGrab (NAS)                         this service (agent-sandbox, 127.0.0.1:87
   plays                                 when they changed
   /api/playlists ◀──────────────────   mix / discover --create
                                         ▲
-                     tg.py (playlist skill) ── similar, search, taste, mix, discover…
+                     tg (playlist skill) ── similar, search, taste, mix, discover…
 ```
 
 ## What each song gets
@@ -85,7 +85,7 @@ uv sync                                # .venv with torch, transformers, essenti
 ln -sf ~/TubeGrab/taste/tubegrab-taste.service ~/.config/systemd/user/
 systemctl --user daemon-reload && systemctl --user enable --now tubegrab-taste
 journalctl --user -u tubegrab-taste -f # what it's doing
-.venv/bin/taste status                 # or: tg.py taste-status (blocks: share of songs indexed)
+.venv/bin/taste status                 # or: tg taste-status (blocks: share of songs indexed)
 .venv/bin/taste bench                  # what neighbours share, per dial setting and block
 .venv/bin/python -m pytest             # tests (no GPU, no network)
 ```

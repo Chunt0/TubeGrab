@@ -1,5 +1,5 @@
 // Command tg: the TubeGrab library and playlists from the command line, for
-// agents and people (the playlist skill's tool; a port of tg.py).
+// agents and people (the playlist skill's tool).
 //
 // Prints the music library as compact tab-separated tables (one line per song
 // or album), so a big library fits in a few thousand short lines, and creates

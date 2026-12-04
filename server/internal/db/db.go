@@ -1,7 +1,6 @@
 // Package db: the SQLite library index (.meta/library.db). One row per media
 // file, one per collection, plus a full-text index of video captions. It is
-// only an index: delete it and it is rebuilt from the files. The schema is
-// tubegrab/db.py's, so the Python and Go servers can open the same file.
+// only an index: delete it and it is rebuilt from the files.
 package db
 
 import (

@@ -1,7 +1,6 @@
 // Package download: one download job, start to end. yt-dlp (the program)
 // only fetches: what an entry is, where it goes, its tags, cover and lyrics,
-// and whether you already have it are decided here. A port of
-// tubegrab/worker.py, which drove yt-dlp's Python library.
+// and whether you already have it are decided here.
 package download
 
 import (
@@ -364,7 +363,7 @@ type writerFunc func([]byte)
 
 func (f writerFunc) Write(b []byte) (int, error) { f(b); return len(b), nil }
 
-// progress: percent, speed and ETA for the job record, as the Python hook gave them.
+// progress: percent, speed and ETA for the job record.
 func (r *run) progress(pr map[string]any, index, count int) {
 	if time.Since(r.sent) < 500*time.Millisecond { // (yt-dlp reports many times a second)
 		return

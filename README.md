@@ -8,12 +8,13 @@ for further processing (e.g. feeding into Media-Transcription).
 ## Run
 
 ```bash
-./run.sh          # sets up .venv + bun deps, builds the UI and the server if needed, starts it
+./run.sh          # installs bun deps, builds the UI and the server if needed, starts it
 ./run.sh --dev    # the server on :8765 + Vite hot-reload UI on http://127.0.0.1:5173
 ```
 
-Requires [Go](https://go.dev/dl), Python 3 (for the download and reorganising
-helpers the server runs), [bun](https://bun.sh), and ffmpeg.
+Requires [Go](https://go.dev/dl), [bun](https://bun.sh), ffmpeg, and
+[yt-dlp](https://github.com/yt-dlp/yt-dlp#installation) on PATH (its standalone
+build is fine; `TUBEGRAB_YTDLP` points at another).
 
 Open **http://127.0.0.1:8765** — the server binds to `0.0.0.0` by default, so
 it is also reachable from other devices on your LAN at `http://<this-host-ip>:8765`.
@@ -54,7 +55,7 @@ Needs a model with **Container Manager** (most "+" models).
 
 1. Create a shared folder for the library, e.g. `media` → `/volume1/media/youtube`.
 2. Copy this project folder to the NAS, e.g. `/volume1/docker/tubegrab`
-   (File Station or SMB; `.venv`, `downloads`, `web/node_modules` aren't needed).
+   (File Station or SMB; `downloads`, `web/node_modules` aren't needed).
 3. Edit `docker-compose.yml`: the volume path, and `PUID`/`PGID` = the DSM user
    that should own the files (SSH: `id <user>`; usually `1026` / `100`).
 4. Container Manager → **Project** → **Create** → path `/volume1/docker/tubegrab`,
@@ -148,11 +149,9 @@ Image → Import (the NAS must have the same CPU architecture).
 ## Updating yt-dlp
 
 YouTube changes frequently; if downloads start failing with extraction
-errors, update yt-dlp (this is the most common fix):
-
-```bash
-.venv/bin/pip install -U yt-dlp
-```
+errors, update yt-dlp (this is the most common fix). The container fetches the
+newest release each time it starts; locally, `yt-dlp -U` (standalone build) or
+however you installed it.
 
 ## Cookies (only if needed)
 
@@ -163,8 +162,8 @@ restart — it is picked up automatically.
 
 ## Command line
 
-`bin/grab` queues downloads from a terminal (Python 3 standard library only, so
-it can be copied anywhere). Give it files with one link per line, links, or
+`bin/grab` queues downloads from a terminal (it runs `tubegrab grab`, building it
+from `server/` the first time). Give it files with one link per line, links, or
 both; blank lines and `#` lines are skipped. The server downloads two at a time
 and queues the rest.
 
@@ -198,15 +197,15 @@ both. `ln -s "$PWD/bin/grab" ~/.local/bin/grab` puts it on your PATH.
 `.claude/skills/playlist/` is a Claude Code skill: ask an agent for "an hour of
 90s alternative from my library" or "my most played, no more than two songs per
 artist" and it reads the library, picks songs and creates the playlist (you get
-the link). Its `tg.py` works on its own too: `tg.py stats`, `tg.py songs
---genre jazz --sort plays`, `… | tg.py create "Title" -`. To use it from any
+the link). Its `tg` works on its own too: `tg stats`, `tg songs
+--genre jazz --sort plays`, `… | tg create "Title" -` (`server/cmd/tg`, built on first use). To use it from any
 folder: `ln -s "$PWD/.claude/skills/playlist" ~/.claude/skills/playlist`.
 
 What it knows per song: artist, album, year, length, favorites, dislikes, how often and
 when you played it (a play: half the song or 4 minutes), and genres, which the
 NAS fetches from MusicBrainz in the background (the album's, else the artist's;
 only names are sent). It leaves disliked songs out of playlists, and on request
-lists what you disliked (`tg.py dislikes`) and deletes it (`tg.py delete`, which
+lists what you disliked (`tg dislikes`) and deletes it (`tg delete`, which
 shows what would go and needs `--yes`).
 
 ## Legal note
@@ -218,28 +217,24 @@ rights to download. This tool is for personal archival of your own content.
 
 | Path | Purpose |
 | --- | --- |
-| `server/` | The Go server: the API, the library index, the download queue (`cmd/tubegrab`; packages in `internal/`, their map in `internal/doc.go`) |
-| `server/parity/` | Checks the Go server against the recorded answers of the Python server it replaced |
-| `tubegrab/` | The Python helpers the server runs: downloads (`worker.py`, yt-dlp) and reorganising by the filing rules (`tools.py`); module map in `tubegrab/__init__.py` |
+| `server/` | The Go server: the API, the library index, downloads through yt-dlp, filing, tags, album recognition (`cmd/tubegrab`; packages in `internal/`, their map in `internal/doc.go`); `cmd/tg`, the playlist tool |
+| `server/parity/` | Pins the server's answers (first recorded from the Python server it replaced) |
 | `web/` | React + TypeScript UI (Vite, Tailwind, bun). `src/pages/` has Library, Watch, Downloads |
 | `static/placeholder.svg` | Fallback thumbnail |
 | `downloads/` | Library (`TUBEGRAB_DOWNLOADS`); `.meta/` holds metadata, thumbnails, caches |
-| `run.sh` | venv bootstrap, build and launch (local) |
-| `bin/grab` | Command-line client: queue links from files or stdin |
-| `tests/` | pytest suite for the helpers: filing, album recognition, moves, path safety, downloads (no network) |
+| `run.sh` | build and launch (local) |
+| `bin/grab` | Command-line client: queue links from files or stdin (`tubegrab grab`) |
 | `Dockerfile`, `docker/entrypoint.sh`, `docker-compose.yml` | container build + NAS deployment |
 
 ## Tests
 
 ```sh
-.venv/bin/pip install -r requirements-dev.txt   # once
-.venv/bin/python -m pytest                      # the Python helpers
-(cd server && go test ./...)                    # the Go server
-.venv/bin/python server/parity/parity.py        # the Go server against the recorded answers
+(cd server && go test ./...)                    # everything, the parity check included
+(cd server && go test ./parity -update)         # after a deliberate change to an answer
 ```
 
-Each test gets an empty throwaway library; MusicBrainz and LRCLIB are off. A
-push deploys, so `git push` runs them (plus pyflakes, go vet and the UI type
+Each test gets an empty throwaway library; MusicBrainz, LRCLIB and yt-dlp are
+faked. A push deploys, so `git push` runs them (plus go vet and the UI type
 check) first and stops if anything fails; `git push --no-verify` skips
 that. The hook lives in `.githooks/`; a fresh clone enables it with
 `git config core.hooksPath .githooks`.

@@ -81,8 +81,8 @@ func posterFrame(abs, out string) {
 }
 
 // Small: a ≤ 480 px wide JPEG copy of src (made once and kept), or src itself if
-// it is already small or can't be shrunk. The cache names are the Python
-// server's, so the two share them.
+// it is already small or can't be shrunk. (The cache names are the ones the
+// Python server used, so its copies are reused.)
 func Small(p *config.Paths, src string) string {
 	st, err := os.Stat(src)
 	if err != nil || st.Size() < smallMin {

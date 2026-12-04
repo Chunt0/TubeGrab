@@ -1,20 +1,16 @@
 #!/usr/bin/env bash
-# TubeGrab locally: the Go server (server/), with the Python helpers it runs for
-# downloads and reorganising (.venv), and the React UI.
+# TubeGrab locally: the Go server (server/) and the React UI. Downloads need
+# yt-dlp on PATH (https://github.com/yt-dlp/yt-dlp#installation) and ffmpeg.
 #   ./run.sh          build the UI if needed, serve everything on :8765
 #   ./run.sh --dev    the server on :8765 + Vite hot-reload UI on :5173
 set -euo pipefail
 cd "$(dirname "$0")"
 
-if [ ! -d .venv ]; then
-    echo "Creating virtual environment…"
-    python3 -m venv .venv
-fi
-.venv/bin/pip install -q -r requirements.txt
-
 GO=$(command -v go || echo "$HOME/.local/go/bin/go")
 [ -x "$GO" ] || { echo "Go is required: https://go.dev/dl" >&2; exit 1; }
 command -v bun >/dev/null || { echo "bun is required: https://bun.sh" >&2; exit 1; }
+command -v ffmpeg >/dev/null || echo "ffmpeg is missing: covers, tags and downloads need it" >&2
+[ -n "${TUBEGRAB_YTDLP:-}" ] || command -v yt-dlp >/dev/null || echo "yt-dlp is missing: downloads need it (https://github.com/yt-dlp/yt-dlp#installation)" >&2
 ( cd web && bun install --silent )
 
 mkdir -p server/bin
