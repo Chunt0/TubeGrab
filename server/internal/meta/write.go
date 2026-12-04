@@ -72,7 +72,8 @@ func WriteJSON(p *config.Paths, path string, v any) error {
 		}
 	}
 	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, b, 0o644); err != nil {
+	os.Remove(tmp) // (a leftover keeps its mode)
+	if err := os.WriteFile(tmp, b, config.FileMode); err != nil {
 		return err
 	}
 	if err := os.Rename(tmp, path); err != nil {

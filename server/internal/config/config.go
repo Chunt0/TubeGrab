@@ -3,6 +3,8 @@
 package config
 
 import (
+	"crypto/rand"
+	"encoding/hex"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -83,7 +85,7 @@ func Load() (*Paths, error) {
 		TidyLock:   NewSharedLock(meta, ".tidy.lock"),
 	}
 	for _, d := range []string{p.Downloads, p.Meta, p.Thumbs, p.PLCovers, p.Covers, p.Small} {
-		if err := os.MkdirAll(d, 0o755); err != nil {
+		if err := os.MkdirAll(d, DirMode); err != nil {
 			return nil, err
 		}
 	}
@@ -130,4 +132,28 @@ func set(xs ...string) map[string]bool {
 		m[x] = true
 	}
 	return m
+}
+
+// File and folder modes: the umask decides (the container's 002 keeps the
+// library group-writable over SMB, as it was when Python wrote it).
+const (
+	FileMode os.FileMode = 0o666
+	DirMode  os.FileMode = 0o777
+)
+
+// CreateTemp is os.CreateTemp with the umask's mode instead of 0600: for
+// files that are renamed into place and kept.
+func CreateTemp(dir, pattern string) (*os.File, error) {
+	prefix, suffix, _ := strings.Cut(pattern, "*")
+	for i := 0; i < 100; i++ {
+		b := make([]byte, 6)
+		rand.Read(b)
+		name := filepath.Join(dir, prefix+hex.EncodeToString(b)+suffix)
+		f, err := os.OpenFile(name, os.O_RDWR|os.O_CREATE|os.O_EXCL, FileMode)
+		if os.IsExist(err) {
+			continue
+		}
+		return f, err
+	}
+	return nil, &os.PathError{Op: "createtemp", Path: filepath.Join(dir, pattern), Err: os.ErrExist}
 }

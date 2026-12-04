@@ -195,7 +195,7 @@ func Fetch(p *config.Paths, path string, force bool) (string, error) {
 	synced, _ := rec["syncedLyrics"].(string)
 	plain, _ := rec["plainLyrics"].(string)
 	if rec == nil || meta.Truthy(rec["instrumental"]) || (plain == "" && synced == "") {
-		os.WriteFile(miss, []byte(meta.Now()), 0o644)
+		os.WriteFile(miss, []byte(meta.Now()), config.FileMode)
 		meta.MetaChanged(meta.Change{Vids: []string{vid}})
 		return "", nil
 	}
@@ -210,10 +210,10 @@ func Fetch(p *config.Paths, path string, force bool) (string, error) {
 	}
 	kind := "plain"
 	if synced != "" && sameCut {
-		os.WriteFile(lrc, []byte(synced), 0o644)
+		os.WriteFile(lrc, []byte(synced), config.FileMode)
 		kind = "synced"
 	} else {
-		os.WriteFile(txt, []byte(plain), 0o644)
+		os.WriteFile(txt, []byte(plain), config.FileMode)
 	}
 	tags.EmbedLyrics(path, plain)
 	meta.MetaChanged(meta.Change{Vids: []string{vid}})

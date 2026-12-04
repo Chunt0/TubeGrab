@@ -30,7 +30,7 @@ func moveFile(p *config.Paths, path, relNoExt string, extra map[string]any, tagv
 	dest := filepath.Join(p.Downloads, filepath.FromSlash(rel+ext))
 	if dest != path {
 		old := meta.Rel(p, path)
-		os.MkdirAll(filepath.Dir(dest), 0o755)
+		os.MkdirAll(filepath.Dir(dest), config.DirMode)
 		if err := rename(path, dest); err == nil {
 			meta.PruneEmptyDirs(p, filepath.Dir(path))
 			meta.IndexMove(p, old, meta.Rel(p, dest))
@@ -61,7 +61,7 @@ func rename(src, dst string) error {
 		return err
 	}
 	st, _ := os.Stat(src)
-	if err := os.WriteFile(dst, in, 0o644); err != nil {
+	if err := os.WriteFile(dst, in, config.FileMode); err != nil {
 		return err
 	}
 	os.Chtimes(dst, st.ModTime(), st.ModTime())
@@ -446,7 +446,7 @@ func Edit(p *config.Paths, data map[string]any) (int, map[string]any) {
 			}
 			meta.PruneEmptyDirs(p, src)
 		} else {
-			os.MkdirAll(filepath.Dir(dest), 0o755)
+			os.MkdirAll(filepath.Dir(dest), config.DirMode)
 			os.Rename(src, dest)
 			meta.PruneEmptyDirs(p, filepath.Dir(src))
 		}

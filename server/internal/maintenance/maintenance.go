@@ -149,7 +149,7 @@ func MigrateLegacy(p *config.Paths) {
 		ext := strings.ToLower(filepath.Ext(path))
 		dr := meta.Unique(p, plan.Rel, ext, vid)
 		dest := filepath.Join(p.Downloads, filepath.FromSlash(dr+ext))
-		os.MkdirAll(filepath.Dir(dest), 0o755)
+		os.MkdirAll(filepath.Dir(dest), config.DirMode)
 		if err := move(path, dest); err != nil {
 			log.Printf("  couldn't move %s: %v", r, err)
 			continue
@@ -196,7 +196,7 @@ func fetchInfo(p *config.Paths, vid string, extra ...string) (map[string]any, er
 func mergeInto(p *config.Paths, src, dst string, folders map[string]map[string]any) {
 	oldKey, newKey := rel(p, src), rel(p, dst)
 	if !exists(dst) {
-		os.MkdirAll(filepath.Dir(dst), 0o755)
+		os.MkdirAll(filepath.Dir(dst), config.DirMode)
 		if os.Rename(src, dst) != nil {
 			return
 		}
@@ -319,7 +319,7 @@ func refilePlaylistAudio(p *config.Paths) {
 		ext := strings.ToLower(filepath.Ext(path))
 		dr := meta.Unique(p, plan.Rel, ext, vid)
 		dest := filepath.Join(p.Downloads, filepath.FromSlash(dr+ext))
-		os.MkdirAll(filepath.Dir(dest), 0o755)
+		os.MkdirAll(filepath.Dir(dest), config.DirMode)
 		old := rel(p, path)
 		if move(path, dest) != nil {
 			continue

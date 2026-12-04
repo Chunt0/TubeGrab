@@ -23,7 +23,7 @@ func NewSharedLock(meta, name string) *SharedLock {
 
 func (l *SharedLock) Lock() error {
 	l.mu.Lock()
-	f, err := os.OpenFile(l.path, os.O_RDWR|os.O_CREATE, 0o644)
+	f, err := os.OpenFile(l.path, os.O_RDWR|os.O_CREATE, FileMode)
 	if err == nil {
 		err = flock(f, syscall.LOCK_EX)
 		if err != nil {

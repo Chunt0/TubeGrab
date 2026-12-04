@@ -84,7 +84,7 @@ func smallColor(p *config.Paths, src string) string {
 	if exists(out) {
 		return imageColor(out)
 	}
-	tmp, err := os.CreateTemp(p.Small, ".*.jpg")
+	tmp, err := config.CreateTemp(p.Small, ".*.jpg")
 	if err != nil {
 		return imageColor(src)
 	}

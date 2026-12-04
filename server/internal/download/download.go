@@ -480,7 +480,7 @@ func (r *run) maybeMove(existing, rel string, plan naming.Plan) string {
 	if !ok {
 		return existing
 	}
-	os.MkdirAll(filepath.Dir(dest), 0o755)
+	os.MkdirAll(filepath.Dir(dest), config.DirMode)
 	if os.Rename(existing, dest) != nil {
 		return existing
 	}

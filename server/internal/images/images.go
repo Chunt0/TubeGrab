@@ -97,7 +97,7 @@ func Small(p *config.Paths, src string) string {
 	if exists(out) {
 		return out
 	}
-	tmp, err := os.CreateTemp(p.Small, ".*.jpg")
+	tmp, err := config.CreateTemp(p.Small, ".*.jpg")
 	if err != nil {
 		return src
 	}
