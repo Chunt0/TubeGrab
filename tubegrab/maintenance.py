@@ -6,8 +6,6 @@ import shutil
 import threading
 from pathlib import Path
 
-import yt_dlp
-
 from .config import (
     AUDIO_EXTS, COOKIES_FILE, DOWNLOAD_DIR, FOLDERS_FILE, ID_RE, INDEX_PREFIX_RE, JS_RUNTIMES, META_DIR,
     _meta_lock, SECTIONS, SINGLES, SUB_OPTS, _tidy_lock, VIDEO_EXTS, YEAR_RE,
@@ -16,13 +14,12 @@ from .meta import (
     _folders, _forget_gone_folders, _ids_by_path, _index_move, _index_set, _iter_media, _kind, _meta_for,
     _note_folder, _prune_empty_dirs, _rel, _retag, _unique, _video_id, _write_json, _write_meta,
 )
-from .naming import _clean, _fold, _plan, _track_title
+from .naming import _clean, _fold, _meta_extra, _plan, _track_title
 from .images import _crop_square, _embed_cover, warm_thumbs
 from .lyrics import backfill_lyrics
 from .albums import _album_cover, _identify_album
 from .genres import backfill_genres
 from .index import _indexer
-from .jobs import _GrabDL
 
 
 def _legacy_files() -> list[Path]:
@@ -43,6 +40,7 @@ def migrate_legacy() -> None:
     if COOKIES_FILE.exists():
         opts["cookiefile"] = str(COOKIES_FILE)
     old_folders = _folders()
+    import yt_dlp   # (only when there is something to fetch: the server doesn't keep yt-dlp loaded)
     with yt_dlp.YoutubeDL(opts) as ydl:
         for path in legacy:
             m = ID_RE.search(path.stem)
@@ -76,7 +74,7 @@ def migrate_legacy() -> None:
             _prune_empty_dirs(path.parent)
             _index_set(vid, kind, _rel(dest))
             _note_folder(Path(rel).parent.as_posix(), plan["collection_title"], plan["collection_url"])
-            _write_meta(info, _GrabDL._meta_extra(plan))
+            _write_meta(info, _meta_extra(plan))
             if plan["section"] == "Music":
                 t = plan["tags"]
                 _retag(dest, {"title": t.get("track"), "artist": t.get("artist"), "albumartist": t.get("album_artist"),
@@ -159,7 +157,7 @@ def _refile_playlist_audio() -> None:
         shutil.move(str(path), str(dest))
         _index_move(old, _rel(dest))
         _note_folder(Path(rel).parent.as_posix(), plan["collection_title"], plan["collection_url"])
-        _write_meta({"id": vid}, _GrabDL._meta_extra(plan))
+        _write_meta({"id": vid}, _meta_extra(plan))
         t = plan["tags"]
         _retag(dest, {"title": t.get("track"), "artist": t.get("artist"), "albumartist": t.get("album_artist"),
                       "album": t.get("album"), "tracknumber": t.get("track_number"), "date": t.get("release_year")})
@@ -295,6 +293,7 @@ def backfill_extras() -> None:
             **SUB_OPTS}
     if COOKIES_FILE.exists():
         opts["cookiefile"] = str(COOKIES_FILE)
+    import yt_dlp   # (only when there is something to fetch: the server doesn't keep yt-dlp loaded)
     with yt_dlp.YoutubeDL(opts) as ydl:
         for vid in dict.fromkeys(todo):
             try:

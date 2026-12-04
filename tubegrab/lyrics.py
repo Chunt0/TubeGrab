@@ -123,13 +123,16 @@ def fetch_lyrics(path: Path, force: bool = False) -> str | None:
     return kind
 
 
-def _fetch_lyrics_bg(path: Path) -> None:
+def _fetch_lyrics_bg(path: Path) -> threading.Thread:
+    """Look the lyrics up in the background; the thread, for a caller that must wait for it."""
     def run():
         try:
             fetch_lyrics(path)
         except Exception as exc:  # noqa: BLE001 — offline etc.; retried on next start
             print(f"[tubegrab] lyrics lookup failed for {path.name}: {exc}")
-    threading.Thread(target=run, daemon=True, name="lyrics").start()
+    t = threading.Thread(target=run, daemon=True, name="lyrics")
+    t.start()
+    return t
 
 
 def backfill_lyrics() -> None:

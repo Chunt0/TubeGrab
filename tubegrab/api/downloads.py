@@ -7,7 +7,7 @@ from flask import Blueprint, jsonify, request
 
 from ..config import DEFAULT_FORMAT, FORMAT_ALIASES, FORMATS, _jobs, _lock, _now
 from ..events import _jobs_dirty
-from ..jobs import _forget_old_jobs, _run_job, serialize
+from ..jobs import cancel, _forget_old_jobs, _run_job, serialize
 
 
 bp = Blueprint("downloads", __name__)
@@ -56,10 +56,6 @@ def api_jobs():
 
 @bp.post("/api/jobs/<job_id>/cancel")
 def api_cancel(job_id: str):
-    with _lock:
-        job = _jobs.get(job_id)
-        if not job:
-            return jsonify(error="Unknown job."), 404
-        if job["status"] in ("queued", "downloading"):
-            job["cancel"] = True
+    if not cancel(job_id):
+        return jsonify(error="Unknown job."), 404
     return jsonify(ok=True)

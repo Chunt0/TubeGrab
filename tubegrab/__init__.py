@@ -18,7 +18,8 @@ list; the two exceptions are deferred imports, marked where they are made):
     playlists     your playlists
     favorites     hearted and disliked artists, albums and songs
     index         the background indexer
-    jobs          downloads (yt-dlp)
+    worker        one download, in a child process (yt-dlp)
+    jobs          downloads: the queue, a worker process per job, status
     moves         Music ⇄ Videos
     maintenance   startup and after-download housekeeping
     api/          Flask routes, one blueprint per area

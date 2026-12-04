@@ -14,6 +14,11 @@ tube.putty-ai.com behind Pangolin, which handles login: don't add app auth.
   imports inside functions; add one only for a real callback, never to dodge
   the layering.
 - `tubegrab/api/`: Flask routes, one blueprint per area. Keep logic in the modules, not the routes.
+- `tubegrab/worker.py`: each download runs in its own process (`python -m tubegrab.worker`),
+  which reports to the server in JSON lines. The server never imports yt-dlp; keep it that way
+  (import it inside functions only the worker or rare startup backfills reach). The server and its
+  workers write the same `.meta` files: take `_meta_lock` (a `SharedLock`, a flock across processes)
+  for every read-modify-write.
 - `web/src/`: `pages/`, `components/`, `api.ts` (every endpoint the UI calls), `store.tsx`.
 - `.claude/skills/playlist/`: the playlist skill for agents (`tg.py` + the API in `reference.md`); linked
   into `~/.claude/skills/` on agent-sandbox. Keep `reference.md` in step with API changes.

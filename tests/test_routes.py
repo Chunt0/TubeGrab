@@ -6,7 +6,7 @@ import subprocess
 
 import pytest
 
-from tubegrab import config, images, index, jobs, meta
+from tubegrab import config, images, index, jobs, meta, worker
 from conftest import LIB, add_file, patch, reindex
 
 
@@ -391,9 +391,9 @@ def test_a_job_keeps_the_error_of_a_track_that_failed(monkeypatch):
             self.last_error = "[youtube] xyz: This content isn't available, try again later."
             return {"_type": "playlist", "title": "Album", "entries": [{"id": "a"}, None]}
 
-    monkeypatch.setattr(jobs, "_GrabDL", FakeDL)
+    monkeypatch.setattr(worker, "_GrabDL", FakeDL)
     config._jobs["j1"] = {"id": "j1", "url": "https://x", "cancel": False, "files": []}
-    jobs._run_job_slot("j1", "https://x", "video", True)
+    worker._download("j1", "https://x", "video", True)
     job = config._jobs["j1"]
     assert job["status"] == "complete" and job["entry_count"] == 1
     assert "try again later" in job["error"]

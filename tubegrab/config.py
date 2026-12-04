@@ -1,5 +1,6 @@
 """Paths, file types, download formats and the locks shared across modules."""
 
+import fcntl
 import os
 import re
 import shutil
@@ -39,9 +40,42 @@ YEAR_RE = re.compile(r"\s\((\d{4})\)$")
 SECTIONS = ("Music", "Videos", "Playlists")
 SINGLES = "Singles"
 
+class SharedLock:
+    """A lock that also holds across processes: the server and its download
+    workers (tubegrab.worker) read-modify-write the same .meta files. Re-entrant
+    within a thread, like an RLock; other processes wait on a flock of `.meta/<name>`."""
+
+    def __init__(self, name: str):
+        self.path = META_DIR / name
+        self._rlock = threading.RLock()
+        self._depth = 0
+        self._fd: int | None = None
+
+    def __enter__(self):
+        self._rlock.acquire()
+        if self._depth == 0:
+            try:
+                fd = os.open(self.path, os.O_RDWR | os.O_CREAT, 0o644)
+                fcntl.flock(fd, fcntl.LOCK_EX)
+            except BaseException:
+                self._rlock.release()
+                raise
+            self._fd = fd
+        self._depth += 1
+        return self
+
+    def __exit__(self, *exc) -> None:
+        self._depth -= 1
+        if self._depth == 0:
+            fd, self._fd = self._fd, None
+            fcntl.flock(fd, fcntl.LOCK_UN)
+            os.close(fd)
+        self._rlock.release()
+
+
 _lock = threading.Lock()
 _jobs: dict[str, dict] = {}
-_meta_lock = threading.RLock()
+_meta_lock = SharedLock(".meta.lock")
 _tidy_lock = threading.Lock()
 
 

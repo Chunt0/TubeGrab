@@ -8,15 +8,13 @@ album name are sent) confirms it and gives the real track list, numbers, year
 and cover. Answers are kept per playlist in .meta/albums.json."""
 
 import json
+import os
 import re
-import threading
 import time
 import uuid
 from pathlib import Path
 
-import yt_dlp
-
-from .config import AUDIO_EXTS, COVERS_DIR, DOWNLOAD_DIR, FOLDERS_FILE, META_DIR, _meta_lock
+from .config import AUDIO_EXTS, COVERS_DIR, DOWNLOAD_DIR, FOLDERS_FILE, META_DIR, _meta_lock, SharedLock
 from .meta import _folders, _read_json, _write_json
 from .naming import _is_album_playlist, _local_title, _norm, _SEP
 from .images import _embed_cover, _save_picture
@@ -30,24 +28,22 @@ _ALBUM_WORDS = re.compile(
     r"[\(\[]?\s*\b(?:(?:the\s+)?(?:full|complete|whole|entire)\s+(?:album|lp|ep|record)|album\s+(?:completo|complet|completa)"
     r"|full\s*-\s*album|fullalbum)\b\s*[\)\]]?", re.I)
 _PL_JUNK = re.compile(r"[\(\[]\s*(?:hq|hd|high quality|remaster(?:ed)?|\d{4}|lyrics?|audio)\s*[\)\]]", re.I)
-_mb_last = 0.0
-_mb_lock = threading.Lock()
-_albums_lock = threading.Lock()
+_mb_lock = SharedLock(".musicbrainz.lock")   # its file's mtime: when MusicBrainz was last asked
+_albums_lock = SharedLock(".albums.lock")
 
 
 def _http_json(url: str, *, mb: bool = False):
     import urllib.error
     import urllib.request
-    global _mb_last
     req = urllib.request.Request(url, headers={"User-Agent": "TubeGrab/1.0 (self-hosted music library)",
                                                "Accept": "application/json"})
     for attempt in range(3):
         if mb:
-            with _mb_lock:   # (two downloads may look albums up at once)
-                wait = _mb_last + 1.1 - time.monotonic()   # MusicBrainz asks for ≤ 1 request / s
-                if wait > 0:
+            with _mb_lock:   # (two downloads, each in its own worker, may look albums up at once)
+                wait = _mb_lock.path.stat().st_mtime + 1.1 - time.time()   # MusicBrainz asks for ≤ 1 request / s
+                if 0 < wait <= 1.1:
                     time.sleep(wait)
-                _mb_last = time.monotonic()
+                os.utime(_mb_lock.path)
         try:
             with urllib.request.urlopen(req, timeout=15) as r:
                 return json.loads(r.read().decode("utf-8"))
@@ -237,6 +233,7 @@ def _identify_album(pl_id: str, title: str, entries: list[dict], url: str | None
 
 def _album_for(url: str, opts: dict) -> dict | None:
     """Before an audio playlist downloads: is it one album? (only its titles are read)"""
+    import yt_dlp   # (only download workers get here: the server never loads yt-dlp)
     o = {k: opts[k] for k in ("js_runtimes", "cookiefile") if k in opts}
     o.update(quiet=True, no_warnings=True, extract_flat="in_playlist", ignoreerrors=True)
     try:

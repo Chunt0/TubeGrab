@@ -192,3 +192,13 @@ def _local_title(title: str, artist: str | None, album: str | None) -> str:
     t = " - ".join(keep)
     t = _TRACK_NUM.sub("", _FILE_EXT.sub("", t))
     return _track_title(t, None)
+
+
+def _meta_extra(plan: dict) -> dict:
+    """What a download records beside yt-dlp's metadata: where _plan filed it."""
+    t = plan["tags"]
+    return {"section": plan["section"], "album_artist": t.get("album_artist"),
+            "album": t.get("album"), "release_year": t.get("release_year"),
+            "track_number": t.get("track_number"),
+            "track": t.get("track") if plan["section"] == "Music" else None,
+            "extras": 1}   # chapters + captions fetched

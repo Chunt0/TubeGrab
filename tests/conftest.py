@@ -12,7 +12,7 @@ LIB = Path(tempfile.mkdtemp(prefix="tubegrab-test-"))
 os.environ["TUBEGRAB_DOWNLOADS"] = str(LIB)
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from tubegrab import albums, config, db, index, meta, server  # noqa: E402
+from tubegrab import config, db, index, meta, server  # noqa: E402
 
 
 def patch(monkeypatch, name: str, value) -> None:
@@ -55,7 +55,6 @@ def lib(monkeypatch):
     patch(monkeypatch, "_fetch_lyrics_bg", lambda path: None)
     patch(monkeypatch, "_album_cover", lambda key, album: None)
     monkeypatch.setattr(index._indexer, "flush", lambda timeout=8: None)
-    monkeypatch.setattr(albums, "_mb_last", 0.0)
     return LIB
 
 
