@@ -76,7 +76,7 @@ class SharedLock:
 _lock = threading.Lock()
 _jobs: dict[str, dict] = {}
 _meta_lock = SharedLock(".meta.lock")
-_tidy_lock = threading.Lock()
+_tidy_lock = SharedLock(".tidy.lock")   # reorganising the library: one process at a time
 
 
 def _js_runtimes() -> dict:

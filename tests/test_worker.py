@@ -180,3 +180,43 @@ def test_the_meta_lock_holds_across_processes():
     finally:
         holder.wait(10)
     assert waited > 0.5
+
+
+# ---------------------------------------------------------------- tubegrab.tools
+
+@pytest.fixture
+def tool(monkeypatch):
+    """tools.run() in this process; the server-side hooks it replaces are put back afterwards."""
+    from tubegrab import tools
+    monkeypatch.setattr(index._indexer, "kick", index._indexer.kick)
+    monkeypatch.setattr(index._indexer, "flush", index._indexer.flush)
+    monkeypatch.setattr(events, "_publish_raw", events._publish_raw)
+    sent = []
+    return lambda req: (tools.run(req, sent.append), sent)[1]
+
+
+def test_a_request_is_answered_by_the_python_routes_and_its_changes_reported(tool):
+    import base64
+    from conftest import add_file
+    add_file("Videos/Ch/Talk.mp4", "talk0000001", title="Talk", uploader="Ch")
+    sent = tool({"do": "request", "method": "POST", "path": "/api/move", "headers": {"Content-Type": "application/json"},
+                 "body": base64.b64encode(json.dumps({"to": "Music", "name": "Videos/Ch/Talk.mp4"}).encode()).decode()})
+    resp = next(m["response"] for m in sent if "response" in m)
+    assert resp["status"] == 200
+    assert json.loads(base64.b64decode(resp["body"])) == {"name": "Music/Ch/Singles/Talk.mp4"}
+    assert (LIB / "Music/Ch/Singles/Talk.mp4").exists()
+    assert any("kick" in m for m in sent)       # the server's index must hear of the move
+    assert sent[-1] == {"done": True}
+
+
+def test_embed_cover_never_touches_files_outside_the_library(tool, monkeypatch, tmp_path):
+    from tubegrab import images
+    from conftest import add_file
+    done = []
+    monkeypatch.setattr(images, "_embed_cover", lambda path, jpg: done.append(path))
+    add_file("Music/A/B (2001)/01 - C.m4a")
+    outside = tmp_path / "x.m4a"
+    outside.write_bytes(b"")
+    tool({"do": "embed_cover", "jpg": str(tmp_path / "c.jpg"),
+          "files": ["Music/A/B (2001)/01 - C.m4a", "../" * 8 + str(outside).lstrip("/"), "Music/nope.m4a"]})
+    assert done == [LIB / "Music/A/B (2001)/01 - C.m4a"]

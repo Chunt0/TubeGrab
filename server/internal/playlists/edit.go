@@ -1,7 +1,9 @@
 package playlists
 
 import (
+	"bytes"
 	"encoding/json"
+	"os"
 	"path/filepath"
 	"strings"
 
@@ -145,3 +147,45 @@ func Parse(pl map[string]any) *Playlist {
 
 // CoverFile: a playlist's uploaded picture.
 func CoverFile(p *config.Paths, id string) string { return filepath.Join(p.PLCovers, id+".jpg") }
+
+// DropMissing forgets references to files that no longer exist anywhere. Hold the meta lock.
+func DropMissing(p *config.Paths) {
+	b, err := os.ReadFile(p.Playlists)
+	if err != nil {
+		return
+	}
+	pls := meta.DecodeObject(b)
+	idx := meta.Index(p)
+	changed := false
+	for i, m := range pls {
+		pl := map[string]any{}
+		dec := json.NewDecoder(bytes.NewReader(m.Raw))
+		dec.UseNumber()
+		if dec.Decode(&pl) != nil {
+			continue
+		}
+		edited := false
+		items, _ := pl["items"].([]any)
+		keep := []any{}
+		for _, it := range items {
+			if ref, ok := it.(string); ok && Resolve(p, ref, idx) != "" {
+				keep = append(keep, it)
+			}
+		}
+		if len(keep) != len(items) {
+			pl["items"], edited = keep, true
+		}
+		if c, ok := pl["cover"].(map[string]any); ok {
+			if item, _ := c["item"].(string); item != "" && Resolve(p, item, idx) == "" {
+				pl["cover"], edited = nil, true
+			}
+		}
+		if edited {
+			raw, _ := json.Marshal(pl)
+			pls[i].Raw, changed = raw, true
+		}
+	}
+	if changed {
+		meta.WriteJSON(p, p.Playlists, pls)
+	}
+}

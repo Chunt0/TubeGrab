@@ -7,6 +7,7 @@ package main
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"flag"
 	"log"
@@ -20,8 +21,10 @@ import (
 	"tubegrab/internal/config"
 	"tubegrab/internal/db"
 	"tubegrab/internal/events"
+	"tubegrab/internal/images"
 	"tubegrab/internal/index"
 	"tubegrab/internal/meta"
+	"tubegrab/internal/python"
 )
 
 func main() {
@@ -47,19 +50,23 @@ func main() {
 	bus := events.New()
 	ix := index.New(p, d, bus)
 	meta.SetHooks(meta.Hooks{
-		Changed: func(names, dirs []string) { ix.Kick(index.Change{Walk: true, Names: names, Dirs: dirs}) },
+		Changed: func(c meta.Change) { ix.Kick(c) },
 		LibBump: bus.LibBump,
 	})
 	if *indexTo != "" {
 		if err := ix.Sync(); err != nil {
 			log.Fatalf("indexing: %v", err)
 		}
+		images.Warm(p, d, func() {})
 		return
 	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, os.Interrupt)
 	defer stop()
 	go ix.Run(ctx)
+	if os.Getenv("TUBEGRAB_HOUSEKEEPING") != "0" { // (off for checks that compare a library before and after)
+		go housekeeping(ctx, p, d, bus, ix)
+	}
 	s := api.New(p, d, bus)
 	s.Ready = ix.Ready
 	s.Flush = func() { ix.Flush(8 * time.Second) }
@@ -74,4 +81,19 @@ func main() {
 	if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		log.Fatal(err)
 	}
+}
+
+// housekeeping: once the index is built, the Python helper's start-up work
+// (older layouts, tidying, captions, chapters, lyrics and genres not fetched
+// yet), then thumbnail colours.
+func housekeeping(ctx context.Context, p *config.Paths, d *sql.DB, bus *events.Bus, ix *index.Indexer) {
+	select {
+	case <-ix.ReadyChan():
+	case <-ctx.Done():
+		return
+	}
+	if _, err := python.Run(p, "tubegrab.tools", map[string]string{"do": "housekeeping"}); err != nil {
+		log.Printf("housekeeping: %v", err)
+	}
+	images.Warm(p, d, bus.LibBump)
 }

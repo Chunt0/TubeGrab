@@ -31,12 +31,7 @@ import (
 )
 
 // Change is what a kick asks the indexer to look at.
-type Change struct {
-	Walk  bool     // look for changed folders
-	Vids  []string // metadata of these ids changed
-	Names []string // these rows need rebuilding
-	Dirs  []string // every row in these folders needs rebuilding
-}
+type Change = meta.Change
 
 type Indexer struct {
 	P   *config.Paths

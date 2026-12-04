@@ -69,8 +69,8 @@ def build_library() -> dict:
     m = LIB / ".meta"
     m.mkdir(parents=True, exist_ok=True)
     # songs: an album with YouTube thumbnails (one big enough to get a grid-sized copy)
-    a1 = song("Music/Björk/Post (1995)/01 - Army of Me.m4a", "Army of Me", "Björk", "Post", 1)
-    a2 = song("Music/Björk/Post (1995)/02 - Hyper-ballad.m4a", "Hyper-ballad", "Björk", "Post", 2)
+    song("Music/Björk/Post (1995)/01 - Army of Me.m4a", "Army of Me", "Björk", "Post", 1)
+    song("Music/Björk/Post (1995)/02 - Hyper-ballad.m4a", "Hyper-ballad", "Björk", "Post", 2)
     meta._index_set("bjork000001", "audio", "Music/Björk/Post (1995)/01 - Army of Me.m4a")
     meta._index_set("bjork000002", "audio", "Music/Björk/Post (1995)/02 - Hyper-ballad.m4a")
     for vid, t, n in (("bjork000001", "Army of Me", 1), ("bjork000002", "Hyper-ballad", 2)):
@@ -93,7 +93,7 @@ def build_library() -> dict:
     song("Music/Primus/Singles/Jerry Was a Race Car Driver [prim0000001].m4a", "Jerry", "Primus", "", 2)
     (m / "prim0000001.lyrics.txt").write_text("Jerry was a race car driver\nHe'd go 100 miles an hour\n")
     # videos: one with captions, chapters and a thumbnail; one without (a poster frame); a legacy name
-    v1 = video("Videos/Music Theory/Bass Clef Basics.mp4")
+    video("Videos/Music Theory/Bass Clef Basics.mp4")
     meta._index_set("vid00000001", "video", "Videos/Music Theory/Bass Clef Basics.mp4")
     meta._write_meta({"id": "vid00000001", "title": "Bass Clef Basics", "uploader": "Music Theory",
                       "upload_date": "20240105", "webpage_url": "https://www.youtube.com/watch?v=vid00000001",
@@ -159,8 +159,17 @@ def go_binary() -> Path:
 INDEX_TABLES = {   # table → (columns, order): the Go indexer must build the same rows
     "files": ("*", "name"), "collections": ("key, section, updated, data", "key"), "dirs": ("*", "path"),
     "captions": ("rowid, text, name, start, i", "rowid"), "caption_state": ("*", "name"),
-    "progress": ("*", "ref"), "plays": ("*", "ref"),
+    "progress": ("*", "ref"), "plays": ("*", "ref"), "colors": ("*", "tv"),
 }
+
+
+def near_colour(a, b) -> bool:
+    """Placeholder colours within 4 per channel: Python averages the original or
+    its grid-sized copy, depending on which existed first (a noisy picture's two
+    averages differ by a few levels)."""
+    if not (isinstance(a, str) and isinstance(b, str) and len(a) == len(b) == 7):
+        return a == b
+    return all(abs(int(a[i:i + 2], 16) - int(b[i:i + 2], 16)) <= 4 for i in (1, 3, 5))
 
 
 def compare_index() -> list[str]:
@@ -180,8 +189,10 @@ def compare_index() -> list[str]:
                 out.append(f"index {table}: {len(a)} rows (Python) vs {len(b)} (Go)")
             for x, y in zip(a, b):
                 for k in x:
+                    if table == "colors" and k == "color" and near_colour(x[k], y.get(k)):
+                        continue
                     if x[k] != y.get(k) or type(x[k]) is not type(y.get(k)):
-                        what = x.get("name") or x.get("key") or x.get("path") or x.get("ref") or x.get("rowid")
+                        what = x.get("name") or x.get("key") or x.get("path") or x.get("ref") or x.get("tv") or x.get("rowid")
                         out.append(f"index {table} {what!r} {k}: {x[k]!r} vs {y.get(k)!r}")
     finally:
         py.close(), go.close()
@@ -200,7 +211,7 @@ def start_go() -> tuple[subprocess.Popen, str]:
     exe = go_binary()
     port = free_port()
     env = {**os.environ, "TUBEGRAB_BASE": str(ROOT), "TUBEGRAB_DOWNLOADS": str(LIB), "TUBEGRAB_PORT": str(port),
-           "TUBEGRAB_HOST": "127.0.0.1"}
+           "TUBEGRAB_HOST": "127.0.0.1", "TUBEGRAB_OFFLINE": "1", "TUBEGRAB_HOUSEKEEPING": "0"}
     proc = subprocess.Popen([str(exe)], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
     base = f"http://127.0.0.1:{port}"
     for _ in range(100):
@@ -432,21 +443,51 @@ def write_steps() -> list[tuple]:
         ("PATCH", "/api/playlists/aaaaaaaaaa", {"items": [BELLS, ARMY]}, {}),
         ("DELETE", "/api/playlists/cccccccccc", None, {}),
         ("DELETE", "/api/playlists/cccccccccc", None, {}),
+        # covers
+        ("POST", "/api/collections/cover", {"key": "Music/Björk/Post (1995)", "name": ARMY}, {}),
+        ("POST", "/api/collections/cover", {"key": "Music/Björk/Post (1995)", "name": BELLS}, {}),
+        ("POST", "/api/collections/cover", {"key": "Videos/Music Theory", "name": "Videos/Music Theory/Treble Clef.mp4"}, {}),
+        ("POST", "/api/collections/cover/upload", {"file": ("me.jpg", jpg), "form": {"key": "Videos/Legacy"}}, {}),
+        ("POST", "/api/collections/cover/upload", {"file": ("me.jpg", jpg), "form": {"key": "Music/AC-DC/Back in Black (1980)"}}, {}),
+        ("POST", "/api/collections/cover/upload", {"file": ("x.txt", b"nope"), "form": {"key": "Videos/Legacy"}}, {}),
+        ("POST", "/api/collections/cover/upload", {"file": ("me.jpg", jpg), "form": {"key": "Videos/Nope"}}, {}),
+        # by the filing rules (the Go server hands these to tubegrab.tools)
+        ("POST", "/api/lyrics/" + TOMMY, None, {}),
+        ("POST", "/api/lyrics/Music/nope.m4a", None, {}),
+        ("POST", "/api/move", {"to": "Music", "name": "Videos/Music Theory/Treble Clef.mp4"}, {}),
+        ("POST", "/api/move", {"to": "Videos", "name": TOMMY}, {}),
+        ("POST", "/api/move", {"to": "Videos", "key": "Music/Björk/Post (1995)"}, {}),
+        ("POST", "/api/move", {"to": "Music", "key": "Playlists/Road Trip"}, {}),
+        ("POST", "/api/move", {"to": "Mars", "key": "Videos/Legacy"}, {}),
+        ("POST", "/api/move", {"to": "Music", "name": "nope.mp4"}, {}),
+        ("POST", "/api/collections/edit", {"key": "Music/AC-DC/Back in Black (1980)", "title": "Back In Black",
+                                           "artist": "AC/DC", "year": "1980"}, {}),
+        ("POST", "/api/collections/edit", {"key": "Videos/Legacy", "title": "Old Stuff"}, {}),
+        ("POST", "/api/collections/edit", {"key": "Videos/Old Stuff", "title": ""}, {}),
+        ("POST", "/api/collections/edit", {"key": "Videos/Old Stuff", "title": "x", "year": "19"}, {}),
+        # deleting
+        ("POST", "/api/files/delete", {"name": "Videos/Music Theory/Bass Clef Basics.mp4"}, {}),
+        ("POST", "/api/files/delete", {"name": "nope.mp4"}, {}),
+        ("POST", "/api/collections/delete", {"key": "Music/Primus"}, {}),
+        ("POST", "/api/collections/delete", {"key": "Videos/Old Stuff"}, {}),
+        ("POST", "/api/collections/delete", {"key": "Videos/Nope"}, {}),
     ]
 
 
 READS_AFTER = ["/api/playlists", "/api/playlists/{P0}", "/api/playlists/aaaaaaaaaa", "/api/favorites", "/api/dislikes",
-               "/api/progress", "/api/library", "/api/files?sort=plays", "/api/files?fav=1"]
+               "/api/progress", "/api/library", "/api/files?sort=plays", "/api/files?fav=1", "/api/files?sort=title"]
 META_FILES = ["progress.json", "plays.json", "favorites.json", "dislikes.json", "folders.json", "playlists.json", "index.json"]
 NOW = __import__("re").compile(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d{1,6})?\+00:00")
 
 
-def multipart(fields: dict) -> tuple[bytes, str]:
+def multipart(payload: dict) -> tuple[bytes, str]:
     boundary = "tubegrabparity"
     out = b""
-    for k, (fname, data) in fields.items():
-        out += (f"--{boundary}\r\nContent-Disposition: form-data; name=\"{k}\"; filename=\"{fname}\"\r\n"
-                "Content-Type: application/octet-stream\r\n\r\n").encode() + data + b"\r\n"
+    for k, v in (payload.get("form") or {}).items():
+        out += f"--{boundary}\r\nContent-Disposition: form-data; name=\"{k}\"\r\n\r\n{v}\r\n".encode()
+    fname, data = payload["file"]
+    out += (f"--{boundary}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"{fname}\"\r\n"
+            "Content-Type: application/octet-stream\r\n\r\n").encode() + data + b"\r\n"
     return out + f"--{boundary}--\r\n".encode(), f"multipart/form-data; boundary={boundary}"
 
 
@@ -466,23 +507,34 @@ def run_writes(ask) -> dict:
     return {"ids": ids, "answers": answers, "reads": reads, "files": files}
 
 
+COVER_NAME = __import__("re").compile(r"[0-9a-f]{10}\.jpg")
+
+
 def normalise(v, ids: list[str]):
-    """Times → <now>, new ids → <P0>…, upload versions → <v>: what may differ between two runs."""
+    """What may differ between two runs: times → <now>, new ids → <P0>…, upload
+    versions → <v>, uploaded covers' names → <cover>, and picture fingerprints
+    (tv), which hash an uploaded cover's name and time."""
     if isinstance(v, dict):
-        return {normalise(k, ids): normalise(x, ids) if k != "cover_upload" or x is None else "<v>"
+        return {normalise(k, ids): normalise(x, ids) if k not in ("cover_upload", "tv") or x is None else "<v>"
                 for k, x in v.items()} | ({"upload": "<v>"} if "upload" in v else {})
     if isinstance(v, list):
         return [normalise(x, ids) for x in v]
     if isinstance(v, str):
         if v in ids:
             return f"<P{ids.index(v)}>"
-        return NOW.sub("<now>", v)
+        return COVER_NAME.sub("<cover>", NOW.sub("<now>", v))
     return v
+
+
+EXPECTED_5XX = {("POST", "/api/lyrics/" + TOMMY)}   # LRCLIB is offline here: 502
 
 
 def compare_writes(py: dict, go: dict) -> list[str]:
     out = []
     for (method, url, a), (_, _, b) in zip(py["answers"], go["answers"]):
+        for who, x in (("Python", a), ("Go", b)):   # agreeing on a failure is no pass
+            if x.status >= 500 and (method, url) not in EXPECTED_5XX:
+                out.append(f"{method} {url}: {who} failed with {x.status}: {x.body[:300]!r}")
         if a.status != b.status:
             out.append(f"{method} {url}: status {a.status} (Python) vs {b.status} (Go): {a.body[:200]!r} vs {b.body[:200]!r}")
         elif a.body and (a.headers.get("content-type") or "").startswith("application/json"):
@@ -513,7 +565,7 @@ def write_parity(client) -> list[str]:
         if isinstance(payload, dict) and "file" in payload:
             name, data = payload["file"]
             r = client.open(url, method=method, headers=headers, content_type="multipart/form-data",
-                            data={"file": (__import__("io").BytesIO(data), name)})
+                            data={**(payload.get("form") or {}), "file": (__import__("io").BytesIO(data), name)})
         elif payload is None:
             r = client.open(url, method=method, headers=headers)
         else:
@@ -529,7 +581,7 @@ def write_parity(client) -> list[str]:
     def ask_go_any(method, url, payload, headers):
         data, h = None, {"Accept-Encoding": "identity", **headers}
         if isinstance(payload, dict) and "file" in payload:
-            data, h["Content-Type"] = multipart({"file": payload["file"]})
+            data, h["Content-Type"] = multipart(payload)
         elif payload is not None:
             data, h["Content-Type"] = json.dumps(payload).encode(), "application/json"
         req = urllib.request.Request(base + url, data=data, headers=h, method=method)

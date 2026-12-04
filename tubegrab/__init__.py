@@ -19,6 +19,7 @@ list; the two exceptions are deferred imports, marked where they are made):
     favorites     hearted and disliked artists, albums and songs
     index         the background indexer
     worker        one download, in a child process (yt-dlp)
+    tools         reorganising by the filing rules, in a child process (for the Go server)
     jobs          downloads: the queue, a worker process per job, status
     moves         Music ⇄ Videos
     maintenance   startup and after-download housekeeping

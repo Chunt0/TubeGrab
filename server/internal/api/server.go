@@ -25,6 +25,7 @@ type Server struct {
 	Bus   *events.Bus
 	Ready func() bool   // the library index has been built at least once
 	Flush func()        // wait until the index shows every change made so far
+	Busy  func() bool   // a download is queued or running
 	Jobs  func() string // download status, as the JSON list /api/jobs and events send
 	mux   *http.ServeMux
 
@@ -34,7 +35,7 @@ type Server struct {
 
 func New(p *config.Paths, d *sql.DB, bus *events.Bus) *Server {
 	s := &Server{P: p, DB: d, Bus: bus, Ready: func() bool { return true }, Jobs: func() string { return "[]" },
-		Flush: func() {}, mux: http.NewServeMux()}
+		Flush: func() {}, Busy: func() bool { return false }, mux: http.NewServeMux()}
 	routes := map[string]http.HandlerFunc{
 		"GET /": s.spa,
 		// library
@@ -58,15 +59,23 @@ func New(p *config.Paths, d *sql.DB, bus *events.Bus) *Server {
 		"GET /api/dislikes":         s.marked("dislike"),
 		"GET /api/progress":         s.progress,
 		// writes
-		"POST /api/progress":              s.progressPost,
-		"POST /api/played":                s.played,
-		"POST /api/playerlog":             s.playerlog,
-		"POST /api/favorites":             s.markPost("fav"),
-		"POST /api/dislikes":              s.markPost("dislike"),
-		"POST /api/playlists":             s.playlistCreate,
-		"PATCH /api/playlists/{pid}":      s.playlistUpdate,
-		"DELETE /api/playlists/{pid}":     s.playlistDelete,
-		"POST /api/playlists/{pid}/cover": s.playlistUploadCover,
+		"POST /api/progress":                 s.progressPost,
+		"POST /api/played":                   s.played,
+		"POST /api/playerlog":                s.playerlog,
+		"POST /api/favorites":                s.markPost("fav"),
+		"POST /api/dislikes":                 s.markPost("dislike"),
+		"POST /api/playlists":                s.playlistCreate,
+		"PATCH /api/playlists/{pid}":         s.playlistUpdate,
+		"DELETE /api/playlists/{pid}":        s.playlistDelete,
+		"POST /api/playlists/{pid}/cover":    s.playlistUploadCover,
+		"POST /api/files/delete":             s.filesDelete,
+		"POST /api/collections/delete":       s.collectionDelete,
+		"POST /api/collections/cover":        s.collectionSetCover,
+		"POST /api/collections/cover/upload": s.collectionCoverUpload,
+		// by the filing rules, in Python (tubegrab.tools)
+		"POST /api/move":             s.inPython,
+		"POST /api/collections/edit": s.inPython,
+		"POST /api/lyrics/{name...}": s.inPython,
 	}
 	for pattern, h := range routes {
 		s.mux.HandleFunc(pattern, h)

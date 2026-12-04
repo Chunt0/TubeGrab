@@ -12,25 +12,31 @@ import (
 	"tubegrab/internal/config"
 )
 
+// Change is what a write asks the indexer to look at.
+type Change struct {
+	Walk  bool     `json:"walk"`  // look for changed folders
+	Vids  []string `json:"vids"`  // metadata of these ids changed
+	Names []string `json:"names"` // these rows need rebuilding
+	Dirs  []string `json:"dirs"`  // every row in these folders needs rebuilding
+}
+
 // Hooks: what a write tells the rest of the server. Set once at start by main
 // (the index and the event bus live in layers above this one).
 type Hooks struct {
-	// Changed: rows of these library names, and every row in these folders,
-	// need rebuilding (and the indexer should look for changed folders).
-	Changed func(names, dirs []string)
+	Changed func(Change)
 	LibBump func() // something every client shows changed
 }
 
 var (
-	hooks    = Hooks{Changed: func(_, _ []string) {}, LibBump: func() {}}
+	hooks    = Hooks{Changed: func(Change) {}, LibBump: func() {}}
 	lastMu   sync.Mutex
 	lastJSON = map[string]map[string]any{} // index.json / folders.json as last written, to see what changed
 )
 
 func SetHooks(h Hooks) { hooks = h }
 
-// MetaChanged tells the indexer to look again (at these names and folders too).
-func MetaChanged(names, dirs []string) { hooks.Changed(names, dirs) }
+// MetaChanged tells the indexer to look again (at these too).
+func MetaChanged(c Change) { hooks.Changed(c) }
 
 // LibBump: something clients show changed.
 func LibBump() { hooks.LibBump() }
@@ -93,9 +99,9 @@ func WriteJSON(p *config.Paths, path string, v any) error {
 					}
 				}
 			}
-			hooks.Changed(names, nil)
+			hooks.Changed(Change{Walk: true, Names: names})
 		} else { // names, covers: rebuild those folders
-			hooks.Changed(nil, changed)
+			hooks.Changed(Change{Walk: true, Dirs: changed})
 		}
 	case path == p.Playlists:
 		hooks.LibBump()

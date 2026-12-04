@@ -81,3 +81,8 @@ func CollectionInfo(key string) Collection {
 	}
 	return c
 }
+
+// IsMediaName: a media file name the library shows (not hidden).
+func IsMediaName(name string) bool {
+	return !strings.HasPrefix(name, ".") && config.IsMedia(name)
+}

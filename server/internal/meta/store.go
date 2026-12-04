@@ -178,3 +178,34 @@ func ReadOrdered(path string) []Member {
 	}
 	return out
 }
+
+// PruneEmptyDirs removes start and its parents while they are empty (never the library).
+func PruneEmptyDirs(p *config.Paths, start string) {
+	for d := start; d != p.Downloads && strings.HasPrefix(d, p.Downloads+string(filepath.Separator)); d = filepath.Dir(d) {
+		entries, err := os.ReadDir(d)
+		if err != nil || len(entries) > 0 || os.Remove(d) != nil {
+			return
+		}
+	}
+}
+
+// ForgetGoneFolders drops folder records (and uploaded covers) of folders that
+// no longer exist. Hold the meta lock.
+func ForgetGoneFolders(p *config.Paths) {
+	folders := map[string]map[string]any{}
+	ReadJSONNumbers(p.Folders, &folders)
+	gone := false
+	for k, v := range folders {
+		if st, err := os.Stat(filepath.Join(p.Downloads, filepath.FromSlash(k))); err == nil && st.IsDir() {
+			continue
+		}
+		if up, _ := v["cover_file"].(string); up != "" {
+			os.Remove(filepath.Join(p.Covers, up))
+		}
+		delete(folders, k)
+		gone = true
+	}
+	if gone {
+		WriteJSON(p, p.Folders, folders)
+	}
+}
