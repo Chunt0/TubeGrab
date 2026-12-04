@@ -24,6 +24,7 @@ type Server struct {
 	DB    *sql.DB
 	Bus   *events.Bus
 	Ready func() bool   // the library index has been built at least once
+	Flush func()        // wait until the index shows every change made so far
 	Jobs  func() string // download status, as the JSON list /api/jobs and events send
 	mux   *http.ServeMux
 
@@ -33,7 +34,7 @@ type Server struct {
 
 func New(p *config.Paths, d *sql.DB, bus *events.Bus) *Server {
 	s := &Server{P: p, DB: d, Bus: bus, Ready: func() bool { return true }, Jobs: func() string { return "[]" },
-		mux: http.NewServeMux()}
+		Flush: func() {}, mux: http.NewServeMux()}
 	routes := map[string]http.HandlerFunc{
 		"GET /": s.spa,
 		// library
@@ -56,6 +57,16 @@ func New(p *config.Paths, d *sql.DB, bus *events.Bus) *Server {
 		"GET /api/favorites":        s.marked("fav"),
 		"GET /api/dislikes":         s.marked("dislike"),
 		"GET /api/progress":         s.progress,
+		// writes
+		"POST /api/progress":              s.progressPost,
+		"POST /api/played":                s.played,
+		"POST /api/playerlog":             s.playerlog,
+		"POST /api/favorites":             s.markPost("fav"),
+		"POST /api/dislikes":              s.markPost("dislike"),
+		"POST /api/playlists":             s.playlistCreate,
+		"PATCH /api/playlists/{pid}":      s.playlistUpdate,
+		"DELETE /api/playlists/{pid}":     s.playlistDelete,
+		"POST /api/playlists/{pid}/cover": s.playlistUploadCover,
 	}
 	for pattern, h := range routes {
 		s.mux.HandleFunc(pattern, h)
@@ -70,7 +81,55 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, notFound(p))
 		return
 	}
+	if r.Method != http.MethodGet && r.Method != http.MethodHead && !noFlush(r.URL.Path) {
+		// Edits are in the index before their answer goes out, so whatever the
+		// client fetches next already shows them.
+		b := &buffered{header: http.Header{}}
+		gzipped(s.mux).ServeHTTP(b, r)
+		s.Flush()
+		b.send(w)
+		return
+	}
 	gzipped(s.mux).ServeHTTP(w, r)
+}
+
+func noFlush(p string) bool {
+	for _, pre := range []string{"/api/progress", "/api/download", "/api/jobs", "/api/playlists"} {
+		if strings.HasPrefix(p, pre) {
+			return true
+		}
+	}
+	return false
+}
+
+// buffered holds an answer until it may go out.
+type buffered struct {
+	header http.Header
+	status int
+	body   bytes.Buffer
+}
+
+func (b *buffered) Header() http.Header { return b.header }
+func (b *buffered) Write(p []byte) (int, error) {
+	if b.status == 0 {
+		b.status = http.StatusOK
+	}
+	return b.body.Write(p)
+}
+func (b *buffered) WriteHeader(status int) {
+	if b.status == 0 {
+		b.status = status
+	}
+}
+func (b *buffered) send(w http.ResponseWriter) {
+	for k, v := range b.header {
+		w.Header()[k] = v
+	}
+	if b.status == 0 {
+		b.status = http.StatusOK
+	}
+	w.WriteHeader(b.status)
+	w.Write(b.body.Bytes())
 }
 
 // notFound: the message for a path that names no file.

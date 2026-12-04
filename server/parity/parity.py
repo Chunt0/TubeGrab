@@ -359,6 +359,193 @@ def revalidation(client, base) -> list[str]:
     return bad
 
 
+# ---------------------------------------------------------------- writes
+# Each server starts from the same library (snapshot, restore): the same writes
+# go to both, then their answers, the .meta files and a set of reads are
+# compared, with times and new ids normalised.
+
+ARMY = "Music/Björk/Post (1995)/01 - Army of Me.m4a"
+HYPER = "Music/Björk/Post (1995)/02 - Hyper-ballad.m4a"
+BELLS = "Music/AC-DC/Back in Black (1980)/01 - Hells Bells.m4a"
+TOMMY = "Music/Primus/Singles/Tommy the Cat.m4a"
+CLEF = "Videos/Music Theory/Bass Clef Basics.mp4"
+OLD = "Videos/Legacy/Old Upload [abcdefghijk].mp4"
+
+
+def jpeg_bytes() -> bytes:
+    f = LIB.parent / f"{LIB.name}-upload.jpg"
+    picture(f, "320x200")
+    b = f.read_bytes()
+    f.unlink()
+    return b
+
+
+def write_steps() -> list[tuple]:
+    """(method, url, json body | {"file": (name, bytes)} | None, headers); {P0}… = the ids made so far."""
+    jpg = jpeg_bytes()
+    return [
+        ("POST", "/api/progress", {"name": CLEF, "pos": 12.345}, {}),
+        ("POST", "/api/progress", {"name": CLEF, "watched": True}, {}),
+        ("POST", "/api/progress", {"name": OLD, "watched": False, "pos": "7.25"}, {}),
+        ("POST", "/api/progress", {"name": ARMY, "pos": -3}, {}),
+        ("POST", "/api/progress", {"name": CLEF, "pos": "abc"}, {}),
+        ("POST", "/api/progress", {"name": CLEF, "pos": None}, {}),
+        ("POST", "/api/progress", {"name": CLEF, "pos": "inf"}, {}),
+        ("POST", "/api/progress", {"name": CLEF, "pos": [1]}, {}),
+        ("POST", "/api/progress", {"name": "nope.mp4", "pos": 1}, {}),
+        ("POST", "/api/progress", {}, {}),
+        ("POST", "/api/played", {"name": ARMY}, {}),
+        ("POST", "/api/played", {"name": ARMY}, {}),
+        ("POST", "/api/played", {"name": TOMMY}, {}),
+        ("POST", "/api/played", {"name": 5}, {}),
+        ("POST", "/api/playerlog", {"event": "error", "detail": "code 4\nnot allowed"},
+         {"User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1) Version/18.1 Mobile Safari"}),
+        ("POST", "/api/favorites", {"kind": "song", "id": HYPER}, {}),
+        ("POST", "/api/favorites", {"kind": "artist", "id": "  Melvins "}, {}),
+        ("POST", "/api/favorites", {"kind": "album", "id": "Music/Björk/Post (1995)"}, {}),
+        ("POST", "/api/favorites", {"kind": "song", "id": BELLS, "on": False}, {}),
+        ("POST", "/api/dislikes", {"kind": "artist", "id": "Primus"}, {}),
+        ("POST", "/api/dislikes", {"kind": "album", "id": "Music/AC-DC/Back in Black (1980)", "on": 0}, {}),
+        ("POST", "/api/favorites", {"kind": "planet", "id": "x"}, {}),
+        ("POST", "/api/favorites", {"kind": "song", "id": "  "}, {}),
+        ("POST", "/api/favorites", {"kind": "album", "id": "Videos/Music Theory"}, {}),
+        ("POST", "/api/favorites", {"kind": "song", "id": "Music/nope.m4a"}, {}),
+        ("POST", "/api/playlists", {"title": "  New \t list ", "items": [TOMMY, ARMY, ARMY, CLEF], "description": " d ",
+                                    "song_notes": {ARMY: "  the one  ", CLEF: ""}}, {}),
+        ("POST", "/api/playlists", {"title": 5, "items": []}, {}),
+        ("POST", "/api/playlists", {"items": ["nope.m4a"]}, {}),
+        ("POST", "/api/playlists", {"title": "  "}, {}),
+        ("POST", "/api/playlists", {"title": "x", "items": "abc"}, {}),
+        ("POST", "/api/playlists", {"title": "x", "song_notes": ["a"]}, {}),
+        ("PATCH", "/api/playlists/{P0}", {"title": "Renamed", "notes": " longer notes "}, {}),
+        ("PATCH", "/api/playlists/{P0}", {"items": [CLEF, TOMMY]}, {}),
+        ("PATCH", "/api/playlists/{P0}", {"cover_item": TOMMY}, {}),
+        ("PATCH", "/api/playlists/{P0}", {"cover_item": None, "song_notes": {TOMMY: "cat"}}, {}),
+        ("PATCH", "/api/playlists/{P0}", {"cover_item": "nope.m4a"}, {}),
+        ("PATCH", "/api/playlists/{P0}", {"song_notes": {"nope.m4a": "x"}}, {}),
+        ("PATCH", "/api/playlists/{P0}", {"title": ""}, {}),
+        ("PATCH", "/api/playlists/zzzzzzzzzz", {"title": "x"}, {}),
+        ("POST", "/api/playlists/{P0}/cover", {"file": ("me.jpg", jpg)}, {}),
+        ("POST", "/api/playlists/{P0}/cover", {"file": ("notes.txt", b"hello there, not a picture")}, {}),
+        ("POST", "/api/playlists/{P0}/cover", None, {}),
+        ("POST", "/api/playlists/zzzzzzzzzz/cover", {"file": ("me.jpg", jpg)}, {}),
+        ("PATCH", "/api/playlists/aaaaaaaaaa", {"items": [BELLS, ARMY]}, {}),
+        ("DELETE", "/api/playlists/cccccccccc", None, {}),
+        ("DELETE", "/api/playlists/cccccccccc", None, {}),
+    ]
+
+
+READS_AFTER = ["/api/playlists", "/api/playlists/{P0}", "/api/playlists/aaaaaaaaaa", "/api/favorites", "/api/dislikes",
+               "/api/progress", "/api/library", "/api/files?sort=plays", "/api/files?fav=1"]
+META_FILES = ["progress.json", "plays.json", "favorites.json", "dislikes.json", "folders.json", "playlists.json", "index.json"]
+NOW = __import__("re").compile(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d{1,6})?\+00:00")
+
+
+def multipart(fields: dict) -> tuple[bytes, str]:
+    boundary = "tubegrabparity"
+    out = b""
+    for k, (fname, data) in fields.items():
+        out += (f"--{boundary}\r\nContent-Disposition: form-data; name=\"{k}\"; filename=\"{fname}\"\r\n"
+                "Content-Type: application/octet-stream\r\n\r\n").encode() + data + b"\r\n"
+    return out + f"--{boundary}--\r\n".encode(), f"multipart/form-data; boundary={boundary}"
+
+
+def run_writes(ask) -> dict:
+    """The write steps through ask(method, url, body, headers) → Answer; answers, reads and .meta files."""
+    ids: list[str] = []
+    answers = []
+    for method, url, payload, headers in write_steps():
+        url = url.format(**{f"P{i}": v for i, v in enumerate(ids)})
+        a = ask(method, urllib.parse.quote(url, safe="/?=&"), payload, headers)
+        answers.append((method, url, a))
+        if method == "POST" and url == "/api/playlists" and a.status == 200:
+            ids.append(a.json()["playlist"]["id"])
+    reads = [(u, ask("GET", urllib.parse.quote(u.format(**{f"P{i}": v for i, v in enumerate(ids)}), safe="/?=&"), None, {}))
+             for u in READS_AFTER]
+    files = {f: json.loads((LIB / ".meta" / f).read_text()) if (LIB / ".meta" / f).exists() else None for f in META_FILES}
+    return {"ids": ids, "answers": answers, "reads": reads, "files": files}
+
+
+def normalise(v, ids: list[str]):
+    """Times → <now>, new ids → <P0>…, upload versions → <v>: what may differ between two runs."""
+    if isinstance(v, dict):
+        return {normalise(k, ids): normalise(x, ids) if k != "cover_upload" or x is None else "<v>"
+                for k, x in v.items()} | ({"upload": "<v>"} if "upload" in v else {})
+    if isinstance(v, list):
+        return [normalise(x, ids) for x in v]
+    if isinstance(v, str):
+        if v in ids:
+            return f"<P{ids.index(v)}>"
+        return NOW.sub("<now>", v)
+    return v
+
+
+def compare_writes(py: dict, go: dict) -> list[str]:
+    out = []
+    for (method, url, a), (_, _, b) in zip(py["answers"], go["answers"]):
+        if a.status != b.status:
+            out.append(f"{method} {url}: status {a.status} (Python) vs {b.status} (Go): {a.body[:200]!r} vs {b.body[:200]!r}")
+        elif a.body and (a.headers.get("content-type") or "").startswith("application/json"):
+            x, y = normalise(a.json(), py["ids"]), normalise(b.json(), go["ids"])
+            if x != y:
+                out.append(f"{method} {url}: JSON differs:\n" + json_diff(x, y))
+        elif a.body != b.body:
+            out.append(f"{method} {url}: body {a.body[:100]!r} vs {b.body[:100]!r}")
+    for (url, a), (_, b) in zip(py["reads"], go["reads"]):
+        x = normalise(a.json(), py["ids"]) if a.body else a.status
+        y = normalise(b.json(), go["ids"]) if b.body else b.status
+        if x != y:
+            out.append(f"after the writes, GET {url} differs:\n" + (json_diff(x, y) if isinstance(x, dict) else f"  {x!r} vs {y!r}"))
+    for f in META_FILES:
+        x, y = normalise(py["files"][f], py["ids"]), normalise(go["files"][f], go["ids"])
+        if x != y:
+            out.append(f"after the writes, .meta/{f} differs:\n" + json_diff(x, y))
+    return out
+
+
+def write_parity(client) -> list[str]:
+    snap = LIB.parent / f"{LIB.name}-snapshot"
+    shutil.copytree(LIB, snap, copy_function=shutil.copy2)
+    from tubegrab import index
+    index._indexer.flush = lambda timeout=8: index._indexer.sync()   # (no indexer thread here)
+
+    def ask_py(method, url, payload, headers):
+        if isinstance(payload, dict) and "file" in payload:
+            name, data = payload["file"]
+            r = client.open(url, method=method, headers=headers, content_type="multipart/form-data",
+                            data={"file": (__import__("io").BytesIO(data), name)})
+        elif payload is None:
+            r = client.open(url, method=method, headers=headers)
+        else:
+            r = client.open(url, method=method, headers=headers, json=payload)
+        return Answer(r.status_code, dict(r.headers), r.get_data())
+
+    py = run_writes(ask_py)
+    shutil.rmtree(LIB)
+    shutil.copytree(snap, LIB, copy_function=shutil.copy2)
+    shutil.rmtree(snap)
+    proc, base = start_go()
+
+    def ask_go_any(method, url, payload, headers):
+        data, h = None, {"Accept-Encoding": "identity", **headers}
+        if isinstance(payload, dict) and "file" in payload:
+            data, h["Content-Type"] = multipart({"file": payload["file"]})
+        elif payload is not None:
+            data, h["Content-Type"] = json.dumps(payload).encode(), "application/json"
+        req = urllib.request.Request(base + url, data=data, headers=h, method=method)
+        try:
+            with urllib.request.urlopen(req, timeout=30) as r:
+                return Answer(r.status, dict(r.headers), r.read())
+        except urllib.error.HTTPError as e:
+            return Answer(e.code, dict(e.headers), e.read())
+
+    try:
+        go = run_writes(ask_go_any)
+    finally:
+        proc.kill()
+    return compare_writes(py, go)
+
+
 def main() -> int:
     fixture = build_library()
     index_with_python()
@@ -387,7 +574,11 @@ def main() -> int:
         for line in revalidation(client, base):
             failures += 1
             print("✗ " + line)
-        print(f"index tables and {len(checks)} requests compared, {failures} difference(s)")
+        proc.kill()
+        for line in write_parity(client):
+            failures += 1
+            print("✗ " + line.rstrip().replace("\n", "\n   "))
+        print(f"index tables, {len(checks)} reads and {len(write_steps())} writes compared, {failures} difference(s)")
     finally:
         proc.kill()
         shutil.rmtree(LIB, ignore_errors=True)

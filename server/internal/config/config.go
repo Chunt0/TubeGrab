@@ -28,6 +28,10 @@ type Paths struct {
 	WebDist   string // the built React UI
 	Cookies   string
 	DB        string // the SQLite index
+
+	// MetaLock guards every read-modify-write of the .meta JSON files, across
+	// this server and the Python download workers.
+	MetaLock *SharedLock
 }
 
 // Load reads TUBEGRAB_DOWNLOADS, TUBEGRAB_BASE and TUBEGRAB_COOKIES.
@@ -71,6 +75,7 @@ func Load() (*Paths, error) {
 		WebDist:   filepath.Join(base, "web", "dist"),
 		Cookies:   cookies,
 		DB:        filepath.Join(meta, "library.db"),
+		MetaLock:  NewSharedLock(meta, ".meta.lock"),
 	}
 	for _, d := range []string{p.Downloads, p.Meta, p.Thumbs, p.PLCovers, p.Covers, p.Small} {
 		if err := os.MkdirAll(d, 0o755); err != nil {

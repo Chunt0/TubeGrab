@@ -21,6 +21,7 @@ import (
 	"tubegrab/internal/db"
 	"tubegrab/internal/events"
 	"tubegrab/internal/index"
+	"tubegrab/internal/meta"
 )
 
 func main() {
@@ -45,6 +46,10 @@ func main() {
 	}
 	bus := events.New()
 	ix := index.New(p, d, bus)
+	meta.SetHooks(meta.Hooks{
+		Changed: func(names, dirs []string) { ix.Kick(index.Change{Walk: true, Names: names, Dirs: dirs}) },
+		LibBump: bus.LibBump,
+	})
 	if *indexTo != "" {
 		if err := ix.Sync(); err != nil {
 			log.Fatalf("indexing: %v", err)
@@ -57,6 +62,7 @@ func main() {
 	go ix.Run(ctx)
 	s := api.New(p, d, bus)
 	s.Ready = ix.Ready
+	s.Flush = func() { ix.Flush(8 * time.Second) }
 	srv := &http.Server{Addr: config.Addr(), Handler: s, ReadHeaderTimeout: 10 * time.Second}
 	go func() {
 		<-ctx.Done()
