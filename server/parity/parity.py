@@ -27,6 +27,7 @@ import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
+FAKE_PYTHON = Path(__file__).resolve().parent / "fake_python"
 GO = shutil.which("go") or str(Path.home() / ".local/go/bin/go")
 LIB = Path(tempfile.mkdtemp(prefix="tubegrab-parity-"))
 os.environ["TUBEGRAB_DOWNLOADS"] = str(LIB)
@@ -211,7 +212,8 @@ def start_go() -> tuple[subprocess.Popen, str]:
     exe = go_binary()
     port = free_port()
     env = {**os.environ, "TUBEGRAB_BASE": str(ROOT), "TUBEGRAB_DOWNLOADS": str(LIB), "TUBEGRAB_PORT": str(port),
-           "TUBEGRAB_HOST": "127.0.0.1", "TUBEGRAB_OFFLINE": "1", "TUBEGRAB_HOUSEKEEPING": "0"}
+           "TUBEGRAB_HOST": "127.0.0.1", "TUBEGRAB_OFFLINE": "1", "TUBEGRAB_HOUSEKEEPING": "0",
+           "TUBEGRAB_PYTHON": str(FAKE_PYTHON)}
     proc = subprocess.Popen([str(exe)], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
     base = f"http://127.0.0.1:{port}"
     for _ in range(100):
@@ -471,6 +473,19 @@ def write_steps() -> list[tuple]:
         ("POST", "/api/collections/delete", {"key": "Music/Primus"}, {}),
         ("POST", "/api/collections/delete", {"key": "Videos/Old Stuff"}, {}),
         ("POST", "/api/collections/delete", {"key": "Videos/Nope"}, {}),
+        # downloads (a fake worker: server/parity/fake_python)
+        ("POST", "/api/download", {"url": "https://youtu.be/first-song", "format": "1080p"}, {}),
+        ("POST", "/api/download", {"url": "https://youtu.be/fail", "playlist": False}, {}),
+        ("POST", "/api/download", {"url": "HTTPS://youtu.be/refused"}, {}),
+        ("POST", "/api/download", {"url": "  "}, {}),
+        ("POST", "/api/download", {"url": "ftp://example.com/x"}, {}),
+        ("POST", "/api/download", {"url": "https://youtu.be/x", "format": "8k"}, {}),
+        ("POST", "/api/download", {"url": "https://youtu.be/x", "format": 5}, {}),
+        ("WAIT", "/api/jobs", None, {}),
+        ("POST", "/api/files/delete", {"name": "settle.mp4"}, {}),   # an edit: the index catches up before it answers
+        ("POST", "/api/jobs/{J0}/cancel", None, {}),
+        ("POST", "/api/jobs/nope/cancel", None, {}),
+        ("GET", "/api/jobs", None, {}),
     ]
 
 
@@ -494,13 +509,24 @@ def multipart(payload: dict) -> tuple[bytes, str]:
 def run_writes(ask) -> dict:
     """The write steps through ask(method, url, body, headers) → Answer; answers, reads and .meta files."""
     ids: list[str] = []
+    jobs: list[str] = []
     answers = []
     for method, url, payload, headers in write_steps():
-        url = url.format(**{f"P{i}": v for i, v in enumerate(ids)})
+        url = url.format(**{f"P{i}": v for i, v in enumerate(ids)}, **{f"J{i}": v for i, v in enumerate(jobs)})
+        if method == "WAIT":   # until no download is queued or running
+            for _ in range(300):
+                listed = ask("GET", url, None, {}).json()["jobs"]
+                if not any(j["status"] in ("queued", "downloading") for j in listed):
+                    break
+                time.sleep(0.05)
+            continue
         a = ask(method, urllib.parse.quote(url, safe="/?=&"), payload, headers)
         answers.append((method, url, a))
         if method == "POST" and url == "/api/playlists" and a.status == 200:
             ids.append(a.json()["playlist"]["id"])
+        if method == "POST" and url == "/api/download" and a.status == 200:
+            jobs.append(a.json()["job"]["id"])
+    ids += jobs   # (normalised like playlist ids: <P…>)
     reads = [(u, ask("GET", urllib.parse.quote(u.format(**{f"P{i}": v for i, v in enumerate(ids)}), safe="/?=&"), None, {}))
              for u in READS_AFTER]
     files = {f: json.loads((LIB / ".meta" / f).read_text()) if (LIB / ".meta" / f).exists() else None for f in META_FILES}
@@ -543,6 +569,13 @@ def compare_writes(py: dict, go: dict) -> list[str]:
                 out.append(f"{method} {url}: JSON differs:\n" + json_diff(x, y))
         elif a.body != b.body:
             out.append(f"{method} {url}: body {a.body[:100]!r} vs {b.body[:100]!r}")
+    for method, url, a in py["answers"]:   # the downloads really ran (agreeing on a broken worker is no pass)
+        if url == "/api/jobs" and a.status == 200:
+            got = sorted((j["url"], j["status"]) for j in a.json()["jobs"])
+            want = [("HTTPS://youtu.be/refused", "error"), ("https://youtu.be/fail", "error"),
+                    ("https://youtu.be/first-song", "complete")]
+            if got != want:
+                out.append(f"downloads ended {got}, expected {want}")
     for (url, a), (_, b) in zip(py["reads"], go["reads"]):
         x = normalise(a.json(), py["ids"]) if a.body else a.status
         y = normalise(b.json(), go["ids"]) if b.body else b.status
@@ -558,8 +591,11 @@ def compare_writes(py: dict, go: dict) -> list[str]:
 def write_parity(client) -> list[str]:
     snap = LIB.parent / f"{LIB.name}-snapshot"
     shutil.copytree(LIB, snap, copy_function=shutil.copy2)
-    from tubegrab import index
+    from tubegrab import index, jobs
     index._indexer.flush = lambda timeout=8: index._indexer.sync()   # (no indexer thread here)
+    jobs.WORKER = [str(FAKE_PYTHON), "-m", "tubegrab.worker"]
+    jobs._tidy_when_idle = lambda: None   # (tidying is Python's either way; the Go server's is off here too)
+    index._indexer.kick = (lambda kick: lambda **ch: (kick(**ch), index._indexer.sync())[0])(index._indexer.kick)
 
     def ask_py(method, url, payload, headers):
         if isinstance(payload, dict) and "file" in payload:

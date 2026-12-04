@@ -420,3 +420,5 @@ func (s *Server) markPost(mark string) http.HandlerFunc {
 		writeJSON(w, http.StatusOK, favorites.Marked(s.P, mark))
 	}
 }
+
+func truthy(v any) bool { return meta.Truthy(v) }

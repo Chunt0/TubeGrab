@@ -16,6 +16,7 @@ import (
 
 	"tubegrab/internal/config"
 	"tubegrab/internal/events"
+	"tubegrab/internal/jobs"
 )
 
 // Server holds what every handler needs.
@@ -23,11 +24,13 @@ type Server struct {
 	P     *config.Paths
 	DB    *sql.DB
 	Bus   *events.Bus
-	Ready func() bool   // the library index has been built at least once
-	Flush func()        // wait until the index shows every change made so far
-	Busy  func() bool   // a download is queued or running
-	Jobs  func() string // download status, as the JSON list /api/jobs and events send
-	mux   *http.ServeMux
+	Ready func() bool // the library index has been built at least once
+	Flush func()      // wait until the index shows every change made so far
+	Busy  func() bool // a download is queued or running
+
+	Downloads *jobs.Manager
+	Jobs      func() string // download status, as the JSON list /api/jobs and events send
+	mux       *http.ServeMux
 
 	libMu    sync.Mutex
 	libCache *libCache
@@ -72,6 +75,9 @@ func New(p *config.Paths, d *sql.DB, bus *events.Bus) *Server {
 		"POST /api/collections/delete":       s.collectionDelete,
 		"POST /api/collections/cover":        s.collectionSetCover,
 		"POST /api/collections/cover/upload": s.collectionCoverUpload,
+		"POST /api/download":                 s.download,
+		"GET /api/jobs":                      s.jobsList,
+		"POST /api/jobs/{id}/cancel":         s.jobCancel,
 		// by the filing rules, in Python (tubegrab.tools)
 		"POST /api/move":             s.inPython,
 		"POST /api/collections/edit": s.inPython,

@@ -15,6 +15,7 @@
 //	favorites    hearted and disliked artists, albums and songs
 //	index        the background indexer
 //	python       the Python helpers: downloads, reorganising by the filing rules
+//	jobs         downloads: the queue, a worker process per job, status
 //	api          HTTP: routes, compression, the built UI
 //
 // It mirrors the Python package's map in tubegrab/__init__.py, which the Go
@@ -23,4 +24,4 @@
 package internal
 
 // Layers is the order above, for layers_test.go.
-var Layers = []string{"config", "events", "meta", "naming", "files", "db", "images", "transcripts", "lyrics", "playlists", "favorites", "index", "python", "api"}
+var Layers = []string{"config", "events", "meta", "naming", "files", "db", "images", "transcripts", "lyrics", "playlists", "favorites", "index", "python", "jobs", "api"}

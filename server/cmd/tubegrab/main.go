@@ -23,6 +23,7 @@ import (
 	"tubegrab/internal/events"
 	"tubegrab/internal/images"
 	"tubegrab/internal/index"
+	"tubegrab/internal/jobs"
 	"tubegrab/internal/meta"
 	"tubegrab/internal/python"
 )
@@ -67,9 +68,14 @@ func main() {
 	if os.Getenv("TUBEGRAB_HOUSEKEEPING") != "0" { // (off for checks that compare a library before and after)
 		go housekeeping(ctx, p, d, bus, ix)
 	}
+	dl := jobs.New(p, bus)
+	dl.Ready = ix.Ready
+	dl.Idle = func() { tidy(p, d, bus) }
+	go dl.Publish(ctx.Done())
 	s := api.New(p, d, bus)
 	s.Ready = ix.Ready
 	s.Flush = func() { ix.Flush(8 * time.Second) }
+	s.Downloads, s.Jobs, s.Busy = dl, dl.Payload, dl.Busy
 	srv := &http.Server{Addr: config.Addr(), Handler: s, ReadHeaderTimeout: 10 * time.Second}
 	go func() {
 		<-ctx.Done()
@@ -94,6 +100,18 @@ func housekeeping(ctx context.Context, p *config.Paths, d *sql.DB, bus *events.B
 	}
 	if _, err := python.Run(p, "tubegrab.tools", map[string]string{"do": "housekeeping"}); err != nil {
 		log.Printf("housekeeping: %v", err)
+	}
+	images.Warm(p, d, bus.LibBump)
+}
+
+// tidy: after the last download, the music library is tidied and new albums'
+// genres looked up (Python, by the filing rules), then thumbnails warmed.
+func tidy(p *config.Paths, d *sql.DB, bus *events.Bus) {
+	if os.Getenv("TUBEGRAB_HOUSEKEEPING") == "0" {
+		return
+	}
+	if _, err := python.Run(p, "tubegrab.tools", map[string]string{"do": "tidy"}); err != nil {
+		log.Printf("tidy failed: %v", err)
 	}
 	images.Warm(p, d, bus.LibBump)
 }
