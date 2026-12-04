@@ -1,66 +1,27 @@
 package jobs
 
 import (
-	"encoding/json"
 	"fmt"
 	"os"
-	"os/signal"
-	"path/filepath"
 	"strings"
-	"syscall"
 	"testing"
 	"time"
 
-	"tubegrab/internal/config"
 	"tubegrab/internal/events"
+	"tubegrab/internal/testlib"
 )
 
-// The test binary plays the Python worker when FAKE_WORKER is set (TUBEGRAB_PYTHON
-// points at it, so "python -m tubegrab.worker" runs this instead).
+// The test binary plays yt-dlp (testlib's fake).
 func TestMain(m *testing.M) {
-	if mode := os.Getenv("FAKE_WORKER"); mode != "" {
-		fakeWorker(mode)
-		os.Exit(0)
-	}
+	testlib.FakeYtdlpIfAsked()
 	os.Exit(m.Run())
-}
-
-func fakeWorker(mode string) {
-	var req map[string]any
-	json.NewDecoder(os.Stdin).Decode(&req)
-	url, _ := req["url"].(string)
-	say := func(v any) { b, _ := json.Marshal(v); fmt.Println(string(b)) }
-	if strings.Contains(url, "crash") {
-		fmt.Println("Traceback (most recent call last): …") // not a report: logged
-		os.Exit(3)
-	}
-	if strings.Contains(url, "slow") {
-		stop := make(chan os.Signal, 1)
-		signal.Notify(stop, syscall.SIGTERM)
-		say(map[string]any{"job": map[string]any{"status": "downloading", "percent": 1.5}})
-		<-stop
-		say(map[string]any{"job": map[string]any{"status": "cancelled"}})
-		return
-	}
-	file := filepath.Join(os.Getenv("TUBEGRAB_DOWNLOADS"), "Music", "A", "Singles", "Song.m4a")
-	os.MkdirAll(filepath.Dir(file), 0o755)
-	os.WriteFile(file, nil, 0o644)
-	say(map[string]any{"job": map[string]any{"status": "downloading", "percent": 50.0, "title": "Song"}})
-	say(map[string]any{"file": file})
-	say(map[string]any{"file": file + ".part"}) // gone by the end: not listed
-	say(map[string]any{"job": map[string]any{"status": "complete", "percent": 100.0, "entry_count": 1,
-		"finished_at": "2026-12-04T00:00:00+00:00", "error": nil}})
 }
 
 func manager(t *testing.T) *Manager {
 	t.Helper()
-	t.Setenv("TUBEGRAB_DOWNLOADS", t.TempDir())
-	t.Setenv("TUBEGRAB_PYTHON", os.Args[0])
-	t.Setenv("FAKE_WORKER", "1")
-	p, err := config.Load()
-	if err != nil {
-		t.Fatal(err)
-	}
+	p := testlib.New(t)
+	testlib.FakeYtdlp(t)
+	t.Setenv("TUBEGRAB_HOUSEKEEPING", "0")
 	return New(p, events.New())
 }
 
@@ -81,19 +42,19 @@ func waitFor(t *testing.T, m *Manager, id string, done func(Job) bool) Job {
 
 func finished(j Job) bool { return final[j["status"].(string)] }
 
-func TestADownloadFollowsItsWorkersReports(t *testing.T) {
+func TestADownloadRunsAndIsReported(t *testing.T) {
 	m := manager(t)
 	idle := make(chan bool, 1)
 	m.Idle = func() { idle <- true }
-	job := m.Add("https://youtu.be/abc", "audio", true)
+	job := m.Add("https://fake/v/song0000001", "audio", true)
 	if job["status"] != "queued" || job["cancel"] != nil {
 		t.Fatalf("new job: %v", job)
 	}
 	j := waitFor(t, m, job["id"].(string), finished)
-	if j["status"] != "complete" || j["title"] != "Song" || fmt.Sprint(j["entry_count"]) != "1" {
+	if j["status"] != "complete" || j["title"] != "Artist One - First Song" || fmt.Sprint(j["entry_count"]) != "1" {
 		t.Errorf("finished job: %v", j)
 	}
-	if files := j["files"].([]string); len(files) != 1 || files[0] != "Music/A/Singles/Song.m4a" {
+	if files := j["files"].([]string); len(files) != 1 || files[0] != "Music/Artist One/Singles/First Song.m4a" {
 		t.Errorf("files %v", files)
 	}
 	select {
@@ -103,20 +64,20 @@ func TestADownloadFollowsItsWorkersReports(t *testing.T) {
 	}
 }
 
-func TestAWorkerThatDiesFailsItsJob(t *testing.T) {
+func TestAFailedDownloadSaysWhy(t *testing.T) {
 	m := manager(t)
-	j := waitFor(t, m, m.Add("https://youtu.be/crash", "audio", true)["id"].(string), finished)
-	if j["status"] != "error" || !strings.Contains(j["error"].(string), "exit code 3") {
+	j := waitFor(t, m, m.Add("https://fake/v/dlfail00001", "audio", true)["id"].(string), finished)
+	if j["status"] != "error" || !strings.Contains(j["error"].(string), "HTTP Error 403") {
 		t.Errorf("%v", j)
 	}
 }
 
-func TestCancelStopsARunningWorkerAndAQueuedJob(t *testing.T) {
+func TestCancelStopsARunningAndAQueuedJob(t *testing.T) {
 	t.Setenv("TUBEGRAB_PARALLEL", "1")
 	m := manager(t)
-	running := m.Add("https://youtu.be/slow", "audio", true)["id"].(string)
-	waitFor(t, m, running, func(j Job) bool { return j["status"] == "downloading" })
-	queued := m.Add("https://youtu.be/abc", "audio", true)["id"].(string) // waits for the one slot
+	running := m.Add("https://fake/v/slow0000001", "audio", true)["id"].(string)
+	waitFor(t, m, running, func(j Job) bool { return j["percent"] == 1.0 })
+	queued := m.Add("https://fake/v/song0000001", "audio", true)["id"].(string) // waits for the one slot
 	if !m.Busy() {
 		t.Error("not busy with a download running")
 	}
@@ -135,7 +96,7 @@ func TestOnlyTwoRunAtOnce(t *testing.T) {
 	m := manager(t)
 	var ids []string
 	for i := 0; i < 3; i++ {
-		ids = append(ids, m.Add(fmt.Sprintf("https://youtu.be/slow%d", i), "audio", true)["id"].(string))
+		ids = append(ids, m.Add(fmt.Sprintf("https://fake/v/slow000000%d", i), "audio", true)["id"].(string))
 	}
 	count := func(status string) int {
 		n := 0
@@ -185,14 +146,14 @@ func TestStatusReachesTheEventStream(t *testing.T) {
 	defer close(stop)
 	go m.Publish(stop)
 	_, seq, changed := m.Bus.Since(1 << 62)
-	m.Add("https://youtu.be/abc", "audio", true)
+	m.Add("https://fake/v/song0000001", "audio", true)
 	select {
 	case <-changed:
 	case <-time.After(5 * time.Second):
 		t.Fatal("no jobs event")
 	}
 	evs, _, _ := m.Bus.Since(seq)
-	if len(evs) == 0 || evs[0].Kind != "jobs" || !strings.Contains(evs[0].Data, "youtu.be/abc") {
+	if len(evs) == 0 || evs[0].Kind != "jobs" || !strings.Contains(evs[0].Data, "fake/v/song0000001") {
 		t.Errorf("%+v", evs)
 	}
 }

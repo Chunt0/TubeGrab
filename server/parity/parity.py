@@ -33,7 +33,6 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 FIXTURE, GOLDEN = HERE / "fixture", HERE / "golden"
-FAKE_PYTHON = HERE / "fake_python"
 GO = shutil.which("go") or str(Path.home() / ".local/go/bin/go")
 # A fixed path and fixed times: pictures' fingerprints hash absolute paths and mtimes.
 LIB = Path(tempfile.gettempdir()) / "tubegrab-parity"
@@ -51,9 +50,9 @@ def build_library() -> None:
     os.utime(LIB, (MTIME, MTIME))
 
 
-def go_binary() -> Path:
-    exe = LIB.parent / f"{LIB.name}-server"
-    subprocess.run([GO, "build", "-o", str(exe), "./cmd/tubegrab"], cwd=ROOT / "server", check=True)
+def go_binary(pkg: str = "./cmd/tubegrab", name: str = "server") -> Path:
+    exe = LIB.parent / f"{LIB.name}-{name}"
+    subprocess.run([GO, "build", "-o", str(exe), pkg], cwd=ROOT / "server", check=True)
     return exe
 
 
@@ -321,9 +320,9 @@ def write_steps() -> list[tuple]:
         ("POST", "/api/collections/delete", {"key": "Music/Primus"}, {}),
         ("POST", "/api/collections/delete", {"key": "Videos/Old Stuff"}, {}),
         ("POST", "/api/collections/delete", {"key": "Videos/Nope"}, {}),
-        # downloads (a fake worker: server/parity/fake_python)
+        # downloads (a fake yt-dlp: server/parity/fakeytdlp)
         ("POST", "/api/download", {"url": "https://youtu.be/first-song", "format": "1080p"}, {}),
-        ("POST", "/api/download", {"url": "https://youtu.be/fail", "playlist": False}, {}),
+        ("POST", "/api/download", {"url": "https://youtu.be/dlfail", "playlist": False}, {}),
         ("POST", "/api/download", {"url": "HTTPS://youtu.be/refused"}, {}),
         ("POST", "/api/download", {"url": "  "}, {}),
         ("POST", "/api/download", {"url": "ftp://example.com/x"}, {}),
@@ -420,7 +419,7 @@ def write_checks(w: dict) -> list[str]:
 
 
 EXPECTED_5XX = {("POST", "/api/lyrics/" + TOMMY)}   # LRCLIB is offline here: 502
-DOWNLOADS_END = [("HTTPS://youtu.be/refused", "error"), ("https://youtu.be/fail", "error"),
+DOWNLOADS_END = [("HTTPS://youtu.be/refused", "error"), ("https://youtu.be/dlfail", "error"),
                  ("https://youtu.be/first-song", "complete")]
 
 
@@ -478,7 +477,8 @@ def revalidation(ask) -> list[str]:
 def run_go() -> dict:
     exe = go_binary()
     env = {**os.environ, "TUBEGRAB_BASE": str(ROOT), "TUBEGRAB_DOWNLOADS": str(LIB), "TUBEGRAB_OFFLINE": "1",
-           "TUBEGRAB_HOUSEKEEPING": "0", "TUBEGRAB_PYTHON": str(FAKE_PYTHON)}
+           "TUBEGRAB_HOUSEKEEPING": "0", "TUBEGRAB_YTDLP": str(go_binary("./parity/fakeytdlp", "yt-dlp")),
+           "FAKE_YTDLP_BYTES": "1"}
     subprocess.run([str(exe), "-index-to", str(LIB / ".meta" / "library.db")], env=env, check=True)
     tables = index_tables()
     port = free_port()

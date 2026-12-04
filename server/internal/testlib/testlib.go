@@ -36,11 +36,7 @@ func Add(t *testing.T, p *config.Paths, rel, vid string, info map[string]any) st
 	}
 	if vid != "" {
 		meta.IndexSet(p, vid, meta.Kind(path), rel)
-		m := map[string]any{"id": vid}
-		for k, v := range info {
-			m[k] = v
-		}
-		meta.WriteMeta(p, m, nil)
+		meta.WriteMeta(p, map[string]any{"id": vid}, info) // (all of info, "placed" too)
 	}
 	return path
 }

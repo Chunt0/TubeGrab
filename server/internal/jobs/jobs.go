@@ -1,27 +1,26 @@
-// Package jobs: downloads. The queue (two at a time), a Python worker process
-// per job (python -m tubegrab.worker runs yt-dlp and files what it gets), and
-// the download status clients see. A port of tubegrab/jobs.py.
+// Package jobs: downloads. The queue (two at a time), the jobs (package
+// download runs each), and the download status clients see.
 package jobs
 
 import (
-	"bytes"
+	"context"
+	"database/sql"
 	"encoding/json"
-	"errors"
 	"fmt"
+	"log"
 	"os"
-	"os/exec"
 	"path/filepath"
+	"runtime/debug"
 	"sort"
 	"strconv"
 	"strings"
 	"sync"
-	"syscall"
 	"time"
 
 	"tubegrab/internal/config"
+	"tubegrab/internal/download"
 	"tubegrab/internal/events"
 	"tubegrab/internal/meta"
-	"tubegrab/internal/python"
 )
 
 // Job is a download's record as clients see it (plus "cancel"), with whatever
@@ -35,12 +34,13 @@ var final = map[string]bool{"complete": true, "error": true, "cancelled": true}
 type Manager struct {
 	P     *config.Paths
 	Bus   *events.Bus
-	Ready func() bool // the library index is current (the worker can look things up in it)
+	DB    *sql.DB
+	Ready func() bool // the library index (DB) is current: a job can look things up in it
 	Idle  func()      // after the last download: tidy the library
 
 	mu      sync.Mutex
 	jobs    map[string]Job
-	procs   map[string]*python.Proc
+	stops   map[string]context.CancelFunc
 	cancels map[string]chan struct{}
 	slots   chan struct{}
 	dirty   chan struct{}
@@ -54,7 +54,7 @@ func New(p *config.Paths, bus *events.Bus) *Manager {
 		n, _ = strconv.Atoi(v)
 	}
 	return &Manager{P: p, Bus: bus, Ready: func() bool { return true }, Idle: func() {}, jobs: map[string]Job{},
-		procs: map[string]*python.Proc{}, cancels: map[string]chan struct{}{}, slots: make(chan struct{}, max(1, n)),
+		stops: map[string]context.CancelFunc{}, cancels: map[string]chan struct{}{}, slots: make(chan struct{}, max(1, n)),
 		dirty: make(chan struct{}, 1)}
 }
 
@@ -84,17 +84,17 @@ func (m *Manager) Cancel(id string) bool {
 		m.mu.Unlock()
 		return false
 	}
-	var proc *python.Proc
+	var stop context.CancelFunc
 	if s := job["status"]; s == "queued" || s == "downloading" {
 		if job["cancel"] != true {
 			job["cancel"] = true
 			close(m.cancels[id])
 		}
-		proc = m.procs[id]
+		stop = m.stops[id]
 	}
 	m.mu.Unlock()
-	if proc != nil {
-		proc.Signal(syscall.SIGTERM) // the worker stops at its next progress update
+	if stop != nil {
+		stop() // (stops yt-dlp)
 	}
 	return true
 }
@@ -120,7 +120,7 @@ func (m *Manager) update(id string, fields map[string]any) {
 	}
 	m.mu.Unlock()
 	m.markDirty()
-	if _, ok := fields["status"]; ok {
+	if s, _ := fields["status"].(string); final[s] {
 		meta.MetaChanged(meta.Change{Walk: true}) // a finished job: look for what it filed
 	}
 }
@@ -156,69 +156,32 @@ func (m *Manager) run(id, url, format string, playlist bool) {
 	m.idleCheck()
 }
 
-// runSlot runs the job in a worker process and follows its reports.
+// runSlot runs the job (yt-dlp fetches, package download files what it gets).
 func (m *Manager) runSlot(id, url, format string, playlist bool) {
+	ctx, stop := context.WithCancel(context.Background())
+	defer stop()
+	m.mu.Lock()
+	m.stops[id] = stop
+	m.mu.Unlock()
+	defer func() {
+		m.mu.Lock()
+		delete(m.stops, id)
+		m.mu.Unlock()
+	}()
 	if m.cancelled(id) {
 		m.update(id, map[string]any{"status": "cancelled", "finished_at": meta.Now()})
 		return
 	}
-	proc, err := python.Start(m.P, "tubegrab.worker", map[string]any{"job": id, "url": url, "format": format,
-		"playlist": playlist, "indexed": m.Ready()})
-	if err != nil {
-		m.update(id, map[string]any{"status": "error", "error": "The download couldn't start: " + err.Error(),
-			"finished_at": meta.Now()})
-		return
-	}
-	m.mu.Lock()
-	m.procs[id] = proc
-	m.mu.Unlock()
-	if m.cancelled(id) { // (cancelled while the worker started)
-		proc.Signal(syscall.SIGTERM)
-	}
-	for {
-		msg, err := proc.Next()
-		if err != nil {
-			break
-		}
-		if raw, ok := msg["job"]; ok {
-			fields := map[string]any{}
-			dec := json.NewDecoder(bytes.NewReader(raw))
-			dec.UseNumber()
-			if dec.Decode(&fields) == nil {
-				m.update(id, fields)
-			}
-		}
-		if raw, ok := msg["file"]; ok {
-			var path string
-			if json.Unmarshal(raw, &path) == nil {
-				m.addFile(id, path)
-			}
-		}
-	}
-	err = proc.Wait()
-	m.mu.Lock()
-	delete(m.procs, id)
-	status, _ := m.jobs[id]["status"].(string)
-	m.mu.Unlock()
-	if !final[status] {
-		if m.cancelled(id) {
-			m.update(id, map[string]any{"status": "cancelled", "finished_at": meta.Now()})
-		} else {
+	defer func() { // a bug in one job fails that job, not the server
+		if err := recover(); err != nil {
+			log.Printf("[jobs] %s: %v\n%s", url, err, debug.Stack())
 			m.update(id, map[string]any{"status": "error", "finished_at": meta.Now(),
-				"error": fmt.Sprintf("The download stopped unexpectedly (exit code %d).", exitCode(err))})
+				"error": fmt.Sprintf("The download stopped unexpectedly: %v", err)})
 		}
-	}
-}
-
-func exitCode(err error) int {
-	var ee *exec.ExitError
-	if errors.As(err, &ee) {
-		if ws, ok := ee.Sys().(syscall.WaitStatus); ok && ws.Signaled() {
-			return -int(ws.Signal()) // as Python reports a process a signal stopped
-		}
-		return ee.ExitCode()
-	}
-	return 0
+	}()
+	download.Run(ctx, download.Env{P: m.P, DB: m.DB, Indexed: m.Ready},
+		download.Job{ID: id, URL: url, Format: format, Playlist: playlist},
+		download.Report{Update: func(f map[string]any) { m.update(id, f) }, File: func(p string) { m.addFile(id, p) }})
 }
 
 func (m *Manager) cancelled(id string) bool {

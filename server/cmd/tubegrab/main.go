@@ -71,7 +71,7 @@ func main() {
 		go housekeeping(ctx, p, d, bus, ix)
 	}
 	dl := jobs.New(p, bus)
-	dl.Ready = ix.Ready
+	dl.Ready, dl.DB = ix.Ready, d
 	dl.Idle = func() { tidy(p, d, bus, ix) }
 	go dl.Publish(ctx.Done())
 	s := api.New(p, d, bus)

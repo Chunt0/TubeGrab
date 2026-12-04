@@ -1215,7 +1215,7 @@
       "status": "queued",
       "title": null,
       "total": null,
-      "url": "https://youtu.be/fail"
+      "url": "https://youtu.be/dlfail"
      }
     },
     "status": 200,
@@ -1350,7 +1350,7 @@
        "current_file": null,
        "downloaded": 0,
        "entry_count": null,
-       "error": "[youtube] x: Video unavailable",
+       "error": "[youtube] refused: This content isn't available, try again later.",
        "eta": null,
        "files": [],
        "finished_at": "<now>",
@@ -1371,7 +1371,7 @@
        "current_file": null,
        "downloaded": 0,
        "entry_count": null,
-       "error": "The download stopped unexpectedly (exit code 3).",
+       "error": "[download] Got error: HTTP Error 403: Forbidden",
        "eta": null,
        "files": [],
        "finished_at": "<now>",
@@ -1383,30 +1383,30 @@
        "playlist_index": null,
        "speed": null,
        "status": "error",
-       "title": null,
+       "title": "Fake Artist - dlfail",
        "total": null,
-       "url": "https://youtu.be/fail"
+       "url": "https://youtu.be/dlfail"
       },
       {
        "created_at": "<now>",
        "current_file": null,
-       "downloaded": 4,
+       "downloaded": 5,
        "entry_count": 1,
        "error": null,
        "eta": null,
        "files": [
-        "Music/Fake Artist/Singles/first-song.m4a"
+        "Videos/Fake/Fake Artist - first-song.mp4"
        ],
        "finished_at": "<now>",
        "format": "video",
        "id": "<P2>",
-       "percent": 100.0,
+       "percent": 100,
        "playlist": true,
-       "playlist_count": null,
-       "playlist_index": null,
+       "playlist_count": 1,
+       "playlist_index": 1,
        "speed": null,
        "status": "complete",
-       "title": "Fake",
+       "title": "Fake Artist - first-song",
        "total": 10,
        "url": "https://youtu.be/first-song"
       }
@@ -1447,12 +1447,16 @@
     "cover": "bjork000001",
     "title": "Post",
     "url": "https://example.com/post"
+   },
+   "Videos/Fake": {
+    "title": "Fake"
    }
   },
   "index.json": {
    "acdc0000001:audio": "Music/AC-DC/Back In Black (1980)/01 - Hells Bells.m4a",
    "bjork000001:audio": "Playlists/Post/001 - Army of Me.m4a",
-   "bjork000002:audio": "Playlists/Post/002 - Hyper-ballad.m4a"
+   "bjork000002:audio": "Playlists/Post/002 - Hyper-ballad.m4a",
+   "first-song:video": "Videos/Fake/Fake Artist - first-song.mp4"
   },
   "playlists.json": {
    "<P0>": {
@@ -1968,24 +1972,24 @@
       },
       {
        "art": null,
-       "artist": "Fake Artist",
+       "artist": null,
        "count": 1,
        "cover_url": null,
        "covers": [
         {
          "color": null,
-         "name": "Music/Fake Artist/Singles/first-song.m4a",
+         "name": "Videos/Fake/Fake Artist - first-song.mp4",
          "tv": "<v>"
         }
        ],
-       "duration": 0,
-       "first": "Music/Fake Artist/Singles/first-song.m4a",
+       "duration": 60.0,
+       "first": "Videos/Fake/Fake Artist - first-song.mp4",
        "genres": [],
-       "key": "Music/Fake Artist/Singles",
-       "kind": "singles",
-       "section": "Music",
-       "size": 45,
-       "title": "Singles",
+       "key": "Videos/Fake",
+       "kind": "channel",
+       "section": "Videos",
+       "size": 28,
+       "title": "Fake",
        "updated": 1700000000.0,
        "url": null,
        "year": null
@@ -1995,16 +1999,16 @@
      "ready": true,
      "stats": {
       "music": {
-       "audio": 4,
-       "count": 7,
+       "audio": 3,
+       "count": 6,
        "duration": 18,
-       "size": 273963
+       "size": 273918
       },
       "videos": {
        "audio": 3,
-       "count": 3,
-       "duration": 9,
-       "size": 416354
+       "count": 4,
+       "duration": 69,
+       "size": 416382
       }
      },
      "watched": {}
@@ -2093,32 +2097,6 @@
        "size": 26419,
        "subs": false,
        "title": "Shoot to Thrill",
-       "tv": "<v>",
-       "upload_date": null,
-       "uploader": null,
-       "url": null,
-       "year": null
-      },
-      {
-       "album": null,
-       "art": null,
-       "artist": "Fake Artist",
-       "collection": "Music/Fake Artist/Singles",
-       "color": null,
-       "duration": null,
-       "height": null,
-       "id": null,
-       "index": null,
-       "kind": "audio",
-       "last_played": null,
-       "lyrics": null,
-       "mtime": 1700000000,
-       "name": "Music/Fake Artist/Singles/first-song.m4a",
-       "plays": 0,
-       "section": "Music",
-       "size": 45,
-       "subs": false,
-       "title": "first-song",
        "tv": "<v>",
        "upload_date": null,
        "uploader": null,
@@ -2258,6 +2236,32 @@
       {
        "album": null,
        "art": null,
+       "artist": "Fake",
+       "collection": "Videos/Fake",
+       "color": null,
+       "duration": 60,
+       "height": null,
+       "id": "first-song",
+       "index": null,
+       "kind": "video",
+       "last_played": null,
+       "lyrics": null,
+       "mtime": 1700000000,
+       "name": "Videos/Fake/Fake Artist - first-song.mp4",
+       "plays": 0,
+       "section": "Videos",
+       "size": 28,
+       "subs": false,
+       "title": "Fake Artist - first-song",
+       "tv": "<v>",
+       "upload_date": "20200102",
+       "uploader": "Fake",
+       "url": "https://fake/v/first-song",
+       "year": null
+      },
+      {
+       "album": null,
+       "art": null,
        "artist": null,
        "collection": "Videos/Unknown",
        "color": null,
@@ -2392,27 +2396,27 @@
       {
        "album": null,
        "art": null,
-       "artist": "Fake Artist",
-       "collection": "Music/Fake Artist/Singles",
+       "artist": "Fake",
+       "collection": "Videos/Fake",
        "color": null,
-       "duration": null,
+       "duration": 60,
        "height": null,
-       "id": null,
+       "id": "first-song",
        "index": null,
-       "kind": "audio",
+       "kind": "video",
        "last_played": null,
        "lyrics": null,
        "mtime": 1700000000,
-       "name": "Music/Fake Artist/Singles/first-song.m4a",
+       "name": "Videos/Fake/Fake Artist - first-song.mp4",
        "plays": 0,
-       "section": "Music",
-       "size": 45,
+       "section": "Videos",
+       "size": 28,
        "subs": false,
-       "title": "first-song",
+       "title": "Fake Artist - first-song",
        "tv": "<v>",
-       "upload_date": null,
-       "uploader": null,
-       "url": null,
+       "upload_date": "20200102",
+       "uploader": "Fake",
+       "url": "https://fake/v/first-song",
        "year": null
       },
       {

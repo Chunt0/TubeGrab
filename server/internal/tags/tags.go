@@ -43,6 +43,29 @@ func Retag(path string, values map[string]any) error {
 	return remux(path, []string{"-map", "0"}, args)
 }
 
+// Write sets tags and (for an .m4a, when cover is given) the embedded cover
+// in one pass, as a fresh download is finished.
+func Write(path string, values map[string]any, cover string) error {
+	var args []string
+	if meta.Kind(path) == "audio" {
+		for k, v := range values {
+			if key, ok := keys[k]; ok && v != nil {
+				args = append(args, "-metadata", key+"="+meta.Str(v))
+			}
+		}
+	}
+	maps := []string{"-map", "0"}
+	if cover != "" && strings.ToLower(filepath.Ext(path)) == ".m4a" {
+		if _, err := os.Stat(cover); err == nil {
+			maps = []string{"-i", cover, "-map", "0:a", "-map", "1:v", "-disposition:v:0", "attached_pic"}
+		}
+	}
+	if len(args) == 0 && len(maps) == 2 {
+		return nil
+	}
+	return remux(path, maps, args)
+}
+
 // EmbedCover replaces an .m4a's embedded cover with a JPEG.
 func EmbedCover(path, jpg string) error {
 	if strings.ToLower(filepath.Ext(path)) != ".m4a" {

@@ -19,6 +19,7 @@
 //	genres       album and artist genres (MusicBrainz)
 //	moves        Music ⇄ Videos, collection edits
 //	maintenance  tidying the music library, older layouts, backfills
+//	download     one download job: yt-dlp fetches, the rest is decided here
 //	index        the background indexer
 //	python       the Python helpers: downloads, reorganising by the filing rules
 //	jobs         downloads: the queue, a worker process per job, status
@@ -31,4 +32,4 @@
 package internal
 
 // Layers is the order above, for layers_test.go.
-var Layers = []string{"config", "events", "meta", "naming", "files", "tags", "ytdlp", "db", "images", "transcripts", "lyrics", "playlists", "favorites", "albums", "genres", "moves", "maintenance", "index", "python", "jobs", "api", "testlib"}
+var Layers = []string{"config", "events", "meta", "naming", "files", "tags", "ytdlp", "db", "images", "transcripts", "lyrics", "playlists", "favorites", "albums", "genres", "moves", "maintenance", "download", "index", "python", "jobs", "api", "testlib"}
