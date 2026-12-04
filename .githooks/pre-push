@@ -28,3 +28,15 @@ if command -v bun >/dev/null && [ -d web/node_modules ]; then
         exit 1
     fi
 fi
+
+# The Go server (server/), replacing the Python one area by area.
+GO=$(command -v go || echo "$HOME/.local/go/bin/go")
+if [ ! -x "$GO" ]; then
+    echo "pre-push: Go is not installed (https://go.dev/dl, unpacked to ~/.local/go)." >&2
+    exit 1
+fi
+echo "pre-push: vetting and testing the Go server…"
+if ! (cd server && "$GO" vet ./... && "$GO" test ./...); then
+    echo "pre-push: Go checks failed, not pushing." >&2
+    exit 1
+fi

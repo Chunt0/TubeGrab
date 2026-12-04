@@ -17,3 +17,6 @@ web/*.tsbuildinfo
 # taste service: environment and downloaded models (taste/fetch-models.sh gets them)
 taste/.venv/
 taste/models/
+
+# Go server build output
+server/tubegrab

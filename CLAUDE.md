@@ -22,6 +22,11 @@ tube.putty-ai.com behind Pangolin, which handles login: don't add app auth.
 - `web/src/`: `pages/`, `components/`, `api.ts` (every endpoint the UI calls), `store.tsx`.
 - `.claude/skills/playlist/`: the playlist skill for agents (`tg.py` + the API in `reference.md`); linked
   into `~/.claude/skills/` on agent-sandbox. Keep `reference.md` in step with API changes.
+- `server/`: the Go server that is replacing the Flask one, area by area (it isn't deployed
+  yet; the plan: Go serves everything, Python only runs `tubegrab/worker.py` for downloads).
+  `server/internal/` mirrors the Python layers; `server/internal/doc.go` holds the map and
+  `layers_test.go` enforces it. Routes must answer exactly as the Python ones do. Its lock
+  (`config.SharedLock`) flocks the same `.meta` files the Python workers lock.
 - `taste/`: audio embeddings + taste model, a separate service on agent-sandbox
   (GPU), not in the image. tg.py's `mix`, `similar`, `discover`… talk to it. See `taste/README.md`;
   its tests: `cd taste && .venv/bin/python -m pytest`.
@@ -38,6 +43,7 @@ tube.putty-ai.com behind Pangolin, which handles login: don't add app auth.
 .venv/bin/python -m pytest        # tests (about 2 s, no network)
 .venv/bin/python -m pyflakes app.py bin/grab .claude/skills/playlist/tg.py tubegrab tests
 cd web && bun run typecheck
+cd server && go vet ./... && go test ./...   # Go is in ~/.local/go/bin on agent-sandbox
 ```
 
 `TUBEGRAB_DOWNLOADS=<dir>` points the app at another library; use a copy, never the NAS share.
