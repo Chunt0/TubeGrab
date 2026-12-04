@@ -5,6 +5,7 @@
 //	config       paths, formats, the lock shared with the download workers
 //	events       change notifications for /api/events
 //	meta         the .meta store: index.json, folders.json, per-video metadata
+//	naming       names for library things
 //	files        safe library paths, collection kinds
 //	db           the SQLite library index: schema, connections, row output
 //	images       thumbnails, covers, grid-sized copies
@@ -12,6 +13,7 @@
 //	lyrics       synced and plain lyrics
 //	playlists    your playlists
 //	favorites    hearted and disliked artists, albums and songs
+//	index        the background indexer
 //	api          HTTP: routes, compression, the built UI
 //
 // It mirrors the Python package's map in tubegrab/__init__.py, which the Go
@@ -20,4 +22,4 @@
 package internal
 
 // Layers is the order above, for layers_test.go.
-var Layers = []string{"config", "events", "meta", "files", "db", "images", "transcripts", "lyrics", "playlists", "favorites", "api"}
+var Layers = []string{"config", "events", "meta", "naming", "files", "db", "images", "transcripts", "lyrics", "playlists", "favorites", "index", "api"}

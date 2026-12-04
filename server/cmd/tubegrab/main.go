@@ -1,10 +1,14 @@
 // Command tubegrab is the TubeGrab server: the library, its index and the API.
 // Downloads run in Python worker processes (python -m tubegrab.worker).
+//
+//	tubegrab                      serve (TUBEGRAB_PORT, default 8765)
+//	tubegrab -index-to FILE       index the library once into FILE and exit (for checks)
 package main
 
 import (
 	"context"
 	"errors"
+	"flag"
 	"log"
 	"net/http"
 	"os"
@@ -16,14 +20,20 @@ import (
 	"tubegrab/internal/config"
 	"tubegrab/internal/db"
 	"tubegrab/internal/events"
+	"tubegrab/internal/index"
 )
 
 func main() {
 	log.SetFlags(0)
 	log.SetPrefix("[tubegrab] ")
+	indexTo := flag.String("index-to", "", "index the library once into this database file and exit")
+	flag.Parse()
 	p, err := config.Load()
 	if err != nil {
 		log.Fatal(err)
+	}
+	if *indexTo != "" {
+		p.DB = *indexTo
 	}
 	d, err := db.Open(p.DB)
 	if err != nil {
@@ -33,10 +43,21 @@ func main() {
 	if err := db.Init(d, p); err != nil {
 		log.Fatalf("library index: %v", err)
 	}
-	srv := &http.Server{Addr: config.Addr(), Handler: api.New(p, d, events.New()), ReadHeaderTimeout: 10 * time.Second}
+	bus := events.New()
+	ix := index.New(p, d, bus)
+	if *indexTo != "" {
+		if err := ix.Sync(); err != nil {
+			log.Fatalf("indexing: %v", err)
+		}
+		return
+	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, os.Interrupt)
 	defer stop()
+	go ix.Run(ctx)
+	s := api.New(p, d, bus)
+	s.Ready = ix.Ready
+	srv := &http.Server{Addr: config.Addr(), Handler: s, ReadHeaderTimeout: 10 * time.Second}
 	go func() {
 		<-ctx.Done()
 		shut, cancel := context.WithTimeout(context.Background(), 5*time.Second)

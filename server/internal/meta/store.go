@@ -66,11 +66,11 @@ func Folders(p *config.Paths) map[string]map[string]any {
 	return m
 }
 
-// MetaFor: a video's metadata (.meta/<id>.json).
+// MetaFor: a video's metadata (.meta/<id>.json), numbers as json.Number.
 func MetaFor(p *config.Paths, vid string) map[string]any {
 	m := map[string]any{}
 	if vid != "" {
-		ReadJSON(filepath.Join(p.Meta, vid+".json"), &m)
+		ReadJSONNumbers(filepath.Join(p.Meta, vid+".json"), &m)
 	}
 	return m
 }
@@ -92,6 +92,13 @@ func MetaThumb(p *config.Paths, vid string) string {
 // FolderCover: a collection's custom cover image. An uploaded picture wins over
 // an item the user picked.
 func FolderCover(p *config.Paths, key string, folders map[string]map[string]any) string {
+	f, _ := FolderCoverToken(p, key, folders)
+	return f
+}
+
+// FolderCoverToken: the cover and its cache token (the uploaded file's name, or
+// the picked item's video id); "" if the collection has no custom cover.
+func FolderCoverToken(p *config.Paths, key string, folders map[string]map[string]any) (string, string) {
 	if folders == nil {
 		folders = Folders(p)
 	}
@@ -99,13 +106,15 @@ func FolderCover(p *config.Paths, key string, folders map[string]map[string]any)
 	if up, _ := entry["cover_file"].(string); up != "" {
 		f := filepath.Join(p.Covers, up)
 		if st, err := os.Stat(f); err == nil && st.Mode().IsRegular() {
-			return f
+			return f, up
 		}
 	}
 	if vid, _ := entry["cover"].(string); vid != "" {
-		return MetaThumb(p, vid)
+		if t := MetaThumb(p, vid); t != "" {
+			return t, vid
+		}
 	}
-	return ""
+	return "", ""
 }
 
 // ChosenCover: the album cover the user set for an audio file's folder.
@@ -125,6 +134,9 @@ func Truthy(v any) bool {
 		return x
 	case float64:
 		return x != 0
+	case json.Number:
+		f, _ := x.Float64()
+		return f != 0
 	case string:
 		return x != ""
 	case []any:

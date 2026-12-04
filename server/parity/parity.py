@@ -149,6 +149,47 @@ def index_with_python():
     images._warm_thumbs()   # placeholder colours
 
 
+def go_binary() -> Path:
+    exe = LIB.parent / f"{LIB.name}-server"
+    if not exe.exists():
+        subprocess.run([GO, "build", "-o", str(exe), "./cmd/tubegrab"], cwd=ROOT / "server", check=True)
+    return exe
+
+
+INDEX_TABLES = {   # table → (columns, order): the Go indexer must build the same rows
+    "files": ("*", "name"), "collections": ("key, section, updated, data", "key"), "dirs": ("*", "path"),
+    "captions": ("rowid, text, name, start, i", "rowid"), "caption_state": ("*", "name"),
+    "progress": ("*", "ref"), "plays": ("*", "ref"),
+}
+
+
+def compare_index() -> list[str]:
+    """Index the same library with the Go indexer and compare its database with Python's."""
+    import sqlite3
+    go_db = LIB.parent / f"{LIB.name}-go.db"
+    env = {**os.environ, "TUBEGRAB_DOWNLOADS": str(LIB), "TUBEGRAB_BASE": str(ROOT)}
+    subprocess.run([str(go_binary()), "-index-to", str(go_db)], env=env, check=True)
+    py, go = sqlite3.connect(LIB / ".meta" / "library.db"), sqlite3.connect(go_db)
+    py.row_factory = go.row_factory = sqlite3.Row
+    out = []
+    try:
+        for table, (cols, order) in INDEX_TABLES.items():
+            a = [dict(r) for r in py.execute(f"SELECT {cols} FROM {table} ORDER BY {order}")]
+            b = [dict(r) for r in go.execute(f"SELECT {cols} FROM {table} ORDER BY {order}")]
+            if len(a) != len(b):
+                out.append(f"index {table}: {len(a)} rows (Python) vs {len(b)} (Go)")
+            for x, y in zip(a, b):
+                for k in x:
+                    if x[k] != y.get(k) or type(x[k]) is not type(y.get(k)):
+                        what = x.get("name") or x.get("key") or x.get("path") or x.get("ref") or x.get("rowid")
+                        out.append(f"index {table} {what!r} {k}: {x[k]!r} vs {y.get(k)!r}")
+    finally:
+        py.close(), go.close()
+        for sfx in ("", "-wal", "-shm"):
+            Path(str(go_db) + sfx).unlink(missing_ok=True)
+    return out
+
+
 def free_port() -> int:
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
@@ -156,8 +197,7 @@ def free_port() -> int:
 
 
 def start_go() -> tuple[subprocess.Popen, str]:
-    exe = LIB.parent / f"{LIB.name}-server"
-    subprocess.run([GO, "build", "-o", str(exe), "./cmd/tubegrab"], cwd=ROOT / "server", check=True)
+    exe = go_binary()
     port = free_port()
     env = {**os.environ, "TUBEGRAB_BASE": str(ROOT), "TUBEGRAB_DOWNLOADS": str(LIB), "TUBEGRAB_PORT": str(port),
            "TUBEGRAB_HOST": "127.0.0.1"}
@@ -324,8 +364,11 @@ def main() -> int:
     index_with_python()
     from tubegrab import server
     client = server.app.test_client()
-    proc, base = start_go()
     failures = 0
+    for line in compare_index():
+        failures += 1
+        print("✗ " + line)
+    proc, base = start_go()
     try:
         checks = requests(fixture)
         for url, headers, opts in checks:
@@ -344,7 +387,7 @@ def main() -> int:
         for line in revalidation(client, base):
             failures += 1
             print("✗ " + line)
-        print(f"{len(checks)} requests compared, {failures} difference(s)")
+        print(f"index tables and {len(checks)} requests compared, {failures} difference(s)")
     finally:
         proc.kill()
         shutil.rmtree(LIB, ignore_errors=True)

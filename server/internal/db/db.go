@@ -206,3 +206,6 @@ func wordChars(s string) string {
 	}
 	return b.String()
 }
+
+// Casefold: Python's str.casefold.
+func Casefold(s string) string { return fold.String(s) }
