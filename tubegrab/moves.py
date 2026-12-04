@@ -4,16 +4,17 @@ Audio downloads land in Music; the odd lecture grabbed as audio can be moved
 to the video side (and a video, or a whole collection, the other way). Files
 you moved are marked "placed" in their metadata so tidying never moves them back."""
 
+import re
 import shutil
 from pathlib import Path
 
-from .config import AUDIO_EXTS, DOWNLOAD_DIR, FOLDERS_FILE, INDEX_PREFIX_RE, MEDIA_EXTS, _meta_lock, SINGLES
+from .config import AUDIO_EXTS, DOWNLOAD_DIR, FOLDERS_FILE, INDEX_PREFIX_RE, MEDIA_EXTS, _meta_lock, SINGLES, _tidy_lock
 from .meta import (
-    _folders, _index_move, _meta_for, _prune_empty_dirs, _read_json, _rel, _retag, _unique, _video_id,
-    _write_json, _write_meta,
+    _folders, _forget_gone_folders, _index_move, _meta_for, _prune_empty_dirs, _read_json, _rel, _retag, _unique,
+    _video_id, _write_json, _write_meta,
 )
 from .naming import _album_folder, _artist_dir, _clean, _clean_channel, _local_title, _track_title
-from .files import _display_title
+from .files import _collection_info, _display_title, _safe_path
 from .lyrics import _fetch_lyrics_bg
 from .albums import _album_cover, ALBUMS_FILE, _albums_lock, _guess_album, _identify_album
 
@@ -140,3 +141,120 @@ def _carry_folder(old: str, new: str, title: str | None) -> None:
             if title:
                 target.setdefault("title", title)
         _write_json(FOLDERS_FILE, folders)
+
+
+# -- what the server asks for (tubegrab.tools): (status, answer)
+
+def move(data: dict) -> tuple[int, dict]:
+    """Move a file (`name`) or a whole collection (`key`) to Music or to the video side."""
+    to = data.get("to")
+    if to not in ("Music", "Videos"):
+        return 400, {"error": "Move it to Music or Videos."}
+    with _tidy_lock:
+        if data.get("name"):
+            path = _safe_path(data["name"]) if isinstance(data["name"], str) else None
+            if path is None:
+                return 404, {"error": "File not found."}
+            if (_rel(path).split("/")[0] == "Music") == (to == "Music"):
+                return 200, {"name": _rel(path)}
+            name = _to_music_single(path) if to == "Music" else _to_videos(path)
+            _forget_gone_folders()
+            return 200, {"name": name}
+
+        key = data.get("key")
+        src = _safe_path(key, dir_ok=True) if isinstance(key, str) and key else None
+        if src is None:
+            return 404, {"error": "Collection not found."}
+        key = _rel(src)
+        c = _collection_info(key)
+        if c["kind"] not in ("album", "singles", "channel", "playlist"):
+            return 400, {"error": "That folder can't be moved."}
+        if (c["section"] == "Music") == (to == "Music"):
+            return 200, {"key": key}
+        files = _media_in(src)
+        if c["kind"] == "album":   # → a playlist folder, in album order
+            base = folder = f"Playlists/{_clean(c['title'])}"
+            n = 2
+            while (DOWNLOAD_DIR / folder).exists():
+                folder, n = f"{base} ({n})", n + 1
+            for n, p in enumerate(sorted(files, key=lambda p: (_position(p) or 10**6, p.name)), 1):
+                _to_videos(p, folder, _position(p) or n)
+            _carry_folder(key, folder, c["title"])
+            new_key = folder
+        elif c["kind"] == "singles":
+            new_key = None
+            for p in files:
+                new_key = Path(_to_videos(p)).parent.as_posix()
+        elif c["kind"] == "channel":
+            new_key = None
+            for p in files:
+                new_key = Path(_to_music_single(p)).parent.as_posix()
+        else:
+            new_key = _playlist_to_album(src, key)
+        _prune_empty_dirs(src)
+        _forget_gone_folders()
+        return 200, {"key": new_key}
+
+
+def edit(data: dict) -> tuple[int, dict]:
+    """Fix a collection YouTube got wrong: rename/move its folder (and, for
+    music, rewrite artist/album/year tags)."""
+    key = data.get("key")
+    src = _safe_path(key, dir_ok=True) if isinstance(key, str) and key else None
+    if src is None:
+        return 404, {"error": "Collection not found."}
+    key = _rel(src)
+    c = _collection_info(key)
+    title = str(data.get("title") or "").strip()
+    artist = str(data.get("artist") or "").strip()
+    year = str(data.get("year") or "").strip()
+    if year and not re.fullmatch(r"\d{4}", year):
+        return 400, {"error": "Year must be four digits."}
+
+    if c["section"] == "Music":
+        artist = artist or c["artist"]
+        if c["kind"] == "singles":
+            folder, title = SINGLES, None
+        else:
+            title = title or c["title"]
+            folder = f"{_clean(title)} ({year})" if year else _clean(title)
+        new_key = f"Music/{_clean(artist)}/{folder}"
+    else:
+        if not title:
+            return 400, {"error": "A name is required."}
+        new_key = f"{'/'.join(key.split('/')[:-1])}/{_clean(title)}"
+
+    dest = DOWNLOAD_DIR / new_key
+    with _meta_lock:
+        if new_key != key:
+            if dest.exists():
+                # merge into an existing folder (e.g. fixing a misspelt artist)
+                for p in list(src.iterdir()):
+                    if (dest / p.name).exists():
+                        return 409, {"error": f"“{new_key}/{p.name}” already exists."}
+                for p in list(src.iterdir()):
+                    shutil.move(str(p), str(dest / p.name))
+                _prune_empty_dirs(src)
+            else:
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                shutil.move(str(src), str(dest))
+                _prune_empty_dirs(src.parent)
+            _index_move(key, new_key)
+        folders = _folders()
+        entry = folders.pop(key, {})
+        if title:
+            entry["title"] = title
+        if entry:
+            folders[new_key] = entry
+        _write_json(FOLDERS_FILE, folders)
+
+    if c["section"] == "Music":
+        tags = {"artist": artist, "albumartist": artist, "album": title, "date": year or None}
+        for p in dest.iterdir():
+            if p.is_file() and p.suffix.lower() in AUDIO_EXTS:
+                _retag(p, tags)
+                vid = _video_id(p)
+                if vid:
+                    _write_meta({"id": vid}, {"artist": artist, "album_artist": artist,
+                                              "album": title, "release_year": year or None})
+    return 200, {"ok": True, "key": new_key}

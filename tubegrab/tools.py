@@ -9,17 +9,17 @@ operations that need them, the same way it runs a download (tubegrab.worker),
 so no Python stays in memory between them.
 
 Requests ("do"):
-  request       one HTTP request answered by the Flask routes (moves, collection
-                edits, a lyrics lookup): {"method", "path", "query", "body", "headers"}
+  move          {"body": {to, name | key}}: to Music or the video side
+  edit          {"body": {key, title, artist, year}}: rename / re-tag a collection
+  lyrics        {"name"}: look a song's lyrics up again
   embed_cover   {"files": [...], "jpg": path}: the cover into each .m4a
   tidy          tidy the music library and look up new albums' genres
   housekeeping  what starts with the server: older layouts, tidying, captions,
                 chapters, lyrics and genres not fetched yet
-Lines:   {"kick": {...}} · {"lib": 1} (as the worker's) · {"response": {"status",
-         "headers", "body"}} for a request · {"done": true} at the end.
+Lines:   {"kick": {...}} · {"lib": 1} (as the worker's) · {"answer": {"status", "body"}}
+         for move, edit and lyrics · {"done": true} at the end.
 """
 
-import base64
 import json
 import os
 import sys
@@ -50,14 +50,14 @@ def report_to(send) -> None:
     events._publish_raw = lambda kind, payload: send({"lib": 1}) if kind == "lib" else None
 
 
-def _request(req: dict, send) -> None:
-    from .server import app
+def _answer(send, result: tuple[int, dict]) -> None:
+    send({"answer": {"status": result[0], "body": result[1]}})
+
+
+def _body(req: dict) -> dict:
+    """The request's JSON body ({} if it isn't an object, as the routes always took it)."""
     body = req.get("body")
-    r = app.test_client().open(req.get("path") or "/", method=req.get("method") or "GET",
-                               query_string=req.get("query") or "",
-                               data=base64.b64decode(body) if body else None, headers=req.get("headers") or {})
-    send({"response": {"status": r.status_code, "headers": [[k, v] for k, v in r.headers.items()],
-                       "body": base64.b64encode(r.get_data()).decode()}})
+    return body if isinstance(body, dict) else {}
 
 
 def _embed_cover(req: dict) -> None:
@@ -96,8 +96,15 @@ def run(req: dict, send) -> None:
     if os.environ.get("TUBEGRAB_OFFLINE") == "1":
         offline()
     what = req.get("do")
-    if what == "request":
-        _request(req, send)
+    if what == "move":
+        from .moves import move
+        _answer(send, move(_body(req)))
+    elif what == "edit":
+        from .moves import edit
+        _answer(send, edit(_body(req)))
+    elif what == "lyrics":
+        from .lyrics import refresh
+        _answer(send, refresh(req.get("name")))
     elif what == "embed_cover":
         _embed_cover(req)
     elif what == "tidy":

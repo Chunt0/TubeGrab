@@ -79,9 +79,9 @@ func New(p *config.Paths, d *sql.DB, bus *events.Bus) *Server {
 		"GET /api/jobs":                      s.jobsList,
 		"POST /api/jobs/{id}/cancel":         s.jobCancel,
 		// by the filing rules, in Python (tubegrab.tools)
-		"POST /api/move":             s.inPython,
-		"POST /api/collections/edit": s.inPython,
-		"POST /api/lyrics/{name...}": s.inPython,
+		"POST /api/move":             s.move,
+		"POST /api/collections/edit": s.collectionEdit,
+		"POST /api/lyrics/{name...}": s.lyricsRefresh,
 	}
 	for pattern, h := range routes {
 		s.mux.HandleFunc(pattern, h)

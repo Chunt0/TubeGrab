@@ -1,7 +1,6 @@
 package api
 
 import (
-	"encoding/base64"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -243,45 +242,50 @@ func (s *Server) collectionCoverUpload(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 }
 
-// inPython answers a request with the Python routes, run by tubegrab.tools:
-// moves, collection edits and lyrics lookups follow the filing rules (naming,
-// MusicBrainz, tags), which live in Python once, for downloads and these alike.
-func (s *Server) inPython(w http.ResponseWriter, r *http.Request) {
-	b, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxBody))
-	if err != nil {
-		writeError(w, http.StatusRequestEntityTooLarge, "That's too big.")
-		return
+// The filing rules (naming, MusicBrainz albums, tags) live in Python once, for
+// downloads and these alike: moves, collection edits and lyrics lookups are
+// answered by the helper (python -m tubegrab.tools).
+
+func (s *Server) move(w http.ResponseWriter, r *http.Request) {
+	s.askPython(w, map[string]any{"do": "move", "body": jsonBody(r)})
+}
+
+func (s *Server) collectionEdit(w http.ResponseWriter, r *http.Request) {
+	s.askPython(w, map[string]any{"do": "edit", "body": jsonBody(r)})
+}
+
+func (s *Server) lyricsRefresh(w http.ResponseWriter, r *http.Request) {
+	s.askPython(w, map[string]any{"do": "lyrics", "name": r.PathValue("name")})
+}
+
+// jsonBody: the request's JSON value, whatever it is (the helper takes {} for
+// anything but an object), nil if it isn't JSON.
+func jsonBody(r *http.Request) any {
+	b, _ := io.ReadAll(http.MaxBytesReader(nil, r.Body, maxBody))
+	var v any
+	if json.Unmarshal(b, &v) != nil {
+		return nil
 	}
-	headers := map[string]string{}
-	for _, h := range []string{"Content-Type", "User-Agent"} {
-		if v := r.Header.Get(h); v != "" {
-			headers[h] = v
-		}
-	}
-	msgs, err := python.Run(s.P, "tubegrab.tools", map[string]any{"do": "request", "method": r.Method,
-		"path": r.URL.Path, "query": r.URL.RawQuery, "body": base64.StdEncoding.EncodeToString(b), "headers": headers})
+	return v
+}
+
+func (s *Server) askPython(w http.ResponseWriter, req map[string]any) {
+	msgs, err := python.Run(s.P, "tubegrab.tools", req)
 	for _, m := range msgs {
-		raw, ok := m["response"]
+		raw, ok := m["answer"]
 		if !ok {
 			continue
 		}
-		var resp struct {
-			Status  int        `json:"status"`
-			Headers [][]string `json:"headers"`
-			Body    string     `json:"body"`
+		var a struct {
+			Status int             `json:"status"`
+			Body   json.RawMessage `json:"body"`
 		}
-		if json.Unmarshal(raw, &resp) != nil {
-			continue
+		if json.Unmarshal(raw, &a) == nil && a.Status != 0 {
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(a.Status)
+			w.Write(a.Body)
+			return
 		}
-		for _, kv := range resp.Headers {
-			if len(kv) == 2 && kv[0] != "Content-Length" {
-				w.Header().Add(kv[0], kv[1])
-			}
-		}
-		out, _ := base64.StdEncoding.DecodeString(resp.Body)
-		w.WriteHeader(resp.Status)
-		w.Write(out)
-		return
 	}
 	if err == nil {
 		err = io.ErrUnexpectedEOF

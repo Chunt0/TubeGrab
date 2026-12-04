@@ -12,7 +12,7 @@ from pathlib import Path
 from .config import AUDIO_EXTS, META_DIR, _now
 from .meta import _ids_by_path, _iter_media, _keep_mtime, _meta_changed, _meta_for, _rel, _video_id
 from .naming import _clean_channel
-from .files import _probe
+from .files import _probe, _safe_path
 
 
 
@@ -149,3 +149,15 @@ def backfill_lyrics() -> None:
         except Exception as exc:  # noqa: BLE001 — offline: stop, try again next start
             print(f"[tubegrab] lyrics backfill paused: {exc}")
             return
+
+
+def refresh(name) -> tuple[int, dict]:
+    """Look a song's lyrics up again (e.g. after fixing its title): (status, answer)."""
+    path = _safe_path(name) if isinstance(name, str) else None
+    if path is None:
+        return 404, {"error": "File not found."}
+    try:
+        kind = fetch_lyrics(path, force=True)
+    except Exception:  # noqa: BLE001
+        return 502, {"error": "Couldn't reach the lyrics service."}
+    return 200, {"found": kind}

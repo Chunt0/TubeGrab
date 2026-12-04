@@ -195,18 +195,20 @@ def tool(monkeypatch):
     return lambda req: (tools.run(req, sent.append), sent)[1]
 
 
-def test_a_request_is_answered_by_the_python_routes_and_its_changes_reported(tool):
-    import base64
+def test_a_move_is_answered_and_its_changes_reported(tool):
     from conftest import add_file
     add_file("Videos/Ch/Talk.mp4", "talk0000001", title="Talk", uploader="Ch")
-    sent = tool({"do": "request", "method": "POST", "path": "/api/move", "headers": {"Content-Type": "application/json"},
-                 "body": base64.b64encode(json.dumps({"to": "Music", "name": "Videos/Ch/Talk.mp4"}).encode()).decode()})
-    resp = next(m["response"] for m in sent if "response" in m)
-    assert resp["status"] == 200
-    assert json.loads(base64.b64decode(resp["body"])) == {"name": "Music/Ch/Singles/Talk.mp4"}
+    sent = tool({"do": "move", "body": {"to": "Music", "name": "Videos/Ch/Talk.mp4"}})
+    assert {"answer": {"status": 200, "body": {"name": "Music/Ch/Singles/Talk.mp4"}}} in sent
     assert (LIB / "Music/Ch/Singles/Talk.mp4").exists()
     assert any("kick" in m for m in sent)       # the server's index must hear of the move
     assert sent[-1] == {"done": True}
+
+
+def test_moves_edits_and_lyrics_refuse_what_they_cant_do(tool):
+    assert {"answer": {"status": 400, "body": {"error": "Move it to Music or Videos."}}} in tool({"do": "move", "body": {"to": "Mars"}})
+    assert {"answer": {"status": 404, "body": {"error": "Collection not found."}}} in tool({"do": "edit", "body": ["not", "an", "object"]})
+    assert {"answer": {"status": 404, "body": {"error": "File not found."}}} in tool({"do": "lyrics", "name": "../etc/passwd"})
 
 
 def test_embed_cover_never_touches_files_outside_the_library(tool, monkeypatch, tmp_path):
