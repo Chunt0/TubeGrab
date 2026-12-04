@@ -27,6 +27,9 @@ tube.putty-ai.com behind Pangolin, which handles login: don't add app auth.
   `server/internal/` mirrors the Python layers; `server/internal/doc.go` holds the map and
   `layers_test.go` enforces it. Routes must answer exactly as the Python ones do. Its lock
   (`config.SharedLock`) flocks the same `.meta` files the Python workers lock.
+  `server/parity/parity.py` builds a library of real media, indexes it with the Python code and
+  compares every ported route's answers from both servers (the pre-push hook runs it); add each
+  newly ported route's requests there.
 - `taste/`: audio embeddings + taste model, a separate service on agent-sandbox
   (GPU), not in the image. tg.py's `mix`, `similar`, `discover`… talk to it. See `taste/README.md`;
   its tests: `cd taste && .venv/bin/python -m pytest`.

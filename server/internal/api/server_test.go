@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"tubegrab/internal/config"
+	"tubegrab/internal/events"
 )
 
 func server(t *testing.T, built bool) (*Server, *config.Paths) {
@@ -29,7 +30,7 @@ func server(t *testing.T, built bool) (*Server, *config.Paths) {
 		os.WriteFile(filepath.Join(p.WebDist, "assets", "app-1a2b.js"), []byte(strings.Repeat("console.log(1);", 200)), 0o644)
 		os.WriteFile(filepath.Join(p.WebDist, "sw.js"), []byte("self.addEventListener('fetch', () => {})"), 0o644)
 	}
-	return New(p, nil), p
+	return New(p, nil, events.New()), p
 }
 
 func get(s http.Handler, path string, hdr ...string) *httptest.ResponseRecorder {
@@ -71,7 +72,7 @@ func TestAPIPathsNeverGetTheApp(t *testing.T) {
 	s, _ := server(t, true)
 	for _, path := range []string{"/api/nope", "/media/x.mp4", "/thumb/x", "/playlist-cover/x", "/collection-cover/x", "/api"} {
 		w := get(s, path)
-		if w.Code != 404 || strings.TrimSpace(w.Body.String()) != `{"error":"Not found."}` {
+		if w.Code != 404 || !strings.HasPrefix(w.Body.String(), `{"error":`) || strings.Contains(w.Body.String(), "<title>") {
 			t.Errorf("%s: %d %q", path, w.Code, w.Body.String())
 		}
 	}

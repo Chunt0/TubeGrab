@@ -3,6 +3,7 @@ package api
 import (
 	"bytes"
 	"compress/gzip"
+	"io"
 	"mime"
 	"net/http"
 	"strconv"
@@ -71,6 +72,17 @@ func (g *gzipWriter) Flush() {
 }
 
 func (g *gzipWriter) Unwrap() http.ResponseWriter { return g.ResponseWriter }
+
+// ReadFrom keeps sendfile for media that isn't compressed.
+func (g *gzipWriter) ReadFrom(src io.Reader) (int64, error) {
+	if !g.decided {
+		g.WriteHeader(http.StatusOK)
+	}
+	if rf, ok := g.ResponseWriter.(io.ReaderFrom); ok && !g.buffering {
+		return rf.ReadFrom(src)
+	}
+	return io.Copy(struct{ io.Writer }{g}, src)
+}
 
 func (g *gzipWriter) finish() {
 	if !g.buffering {

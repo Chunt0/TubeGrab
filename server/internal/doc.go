@@ -2,10 +2,17 @@
 // layered, lowest first; a package imports only from packages above it in this
 // list (layers_test.go checks it), so there are no cycles:
 //
-//	config   paths, formats, the lock shared with the download workers
-//	meta     the .meta store: index.json, folders.json, per-video metadata
-//	db       the SQLite library index: schema, connections, row output
-//	api      HTTP: routes, compression, the built UI
+//	config       paths, formats, the lock shared with the download workers
+//	events       change notifications for /api/events
+//	meta         the .meta store: index.json, folders.json, per-video metadata
+//	files        safe library paths, collection kinds
+//	db           the SQLite library index: schema, connections, row output
+//	images       thumbnails, covers, grid-sized copies
+//	transcripts  captions → timed text
+//	lyrics       synced and plain lyrics
+//	playlists    your playlists
+//	favorites    hearted and disliked artists, albums and songs
+//	api          HTTP: routes, compression, the built UI
 //
 // It mirrors the Python package's map in tubegrab/__init__.py, which the Go
 // server replaces area by area; the download worker (tubegrab/worker.py, which
@@ -13,4 +20,4 @@
 package internal
 
 // Layers is the order above, for layers_test.go.
-var Layers = []string{"config", "meta", "db", "api"}
+var Layers = []string{"config", "events", "meta", "files", "db", "images", "transcripts", "lyrics", "playlists", "favorites", "api"}

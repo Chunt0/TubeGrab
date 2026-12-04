@@ -40,3 +40,15 @@ if ! (cd server && "$GO" vet ./... && "$GO" test ./...); then
     echo "pre-push: Go checks failed, not pushing." >&2
     exit 1
 fi
+
+echo "pre-push: comparing the Go server's answers with the Python server's…"
+if ! command -v ffmpeg >/dev/null; then
+    echo "pre-push: ffmpeg is needed for the parity check." >&2
+    exit 1
+fi
+if ! out=$(PATH="$(dirname "$GO"):$PATH" .venv/bin/python server/parity/parity.py 2>&1); then
+    printf '%s\n' "$out" | grep -v '^\[tubegrab\]' | grep -E '^(✗|   |[0-9]+ requests)' >&2
+    echo "pre-push: the Go server answers differently, not pushing." >&2
+    exit 1
+fi
+printf '%s\n' "$out" | tail -1

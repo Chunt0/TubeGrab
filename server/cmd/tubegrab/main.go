@@ -15,6 +15,7 @@ import (
 	"tubegrab/internal/api"
 	"tubegrab/internal/config"
 	"tubegrab/internal/db"
+	"tubegrab/internal/events"
 )
 
 func main() {
@@ -32,7 +33,7 @@ func main() {
 	if err := db.Init(d, p); err != nil {
 		log.Fatalf("library index: %v", err)
 	}
-	srv := &http.Server{Addr: config.Addr(), Handler: api.New(p, d), ReadHeaderTimeout: 10 * time.Second}
+	srv := &http.Server{Addr: config.Addr(), Handler: api.New(p, d, events.New()), ReadHeaderTimeout: 10 * time.Second}
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, os.Interrupt)
 	defer stop()
