@@ -21,11 +21,13 @@ import (
 	"tubegrab/internal/config"
 	"tubegrab/internal/db"
 	"tubegrab/internal/events"
+	"tubegrab/internal/genres"
 	"tubegrab/internal/images"
 	"tubegrab/internal/index"
 	"tubegrab/internal/jobs"
+	"tubegrab/internal/lyrics"
+	"tubegrab/internal/maintenance"
 	"tubegrab/internal/meta"
-	"tubegrab/internal/python"
 )
 
 func main() {
@@ -70,7 +72,7 @@ func main() {
 	}
 	dl := jobs.New(p, bus)
 	dl.Ready = ix.Ready
-	dl.Idle = func() { tidy(p, d, bus) }
+	dl.Idle = func() { tidy(p, d, bus, ix) }
 	go dl.Publish(ctx.Done())
 	s := api.New(p, d, bus)
 	s.Ready = ix.Ready
@@ -89,29 +91,32 @@ func main() {
 	}
 }
 
-// housekeeping: once the index is built, the Python helper's start-up work
-// (older layouts, tidying, captions, chapters, lyrics and genres not fetched
-// yet), then thumbnail colours.
+// housekeeping: once the index is built, the start-up work: older layouts,
+// tidying, captions, chapters, lyrics and genres not fetched yet, then
+// thumbnail colours.
 func housekeeping(ctx context.Context, p *config.Paths, d *sql.DB, bus *events.Bus, ix *index.Indexer) {
 	select {
 	case <-ix.ReadyChan():
 	case <-ctx.Done():
 		return
 	}
-	if _, err := python.Run(p, "tubegrab.tools", map[string]string{"do": "housekeeping"}); err != nil {
-		log.Printf("housekeeping: %v", err)
-	}
+	maintenance.MigrateLegacy(p)
+	maintenance.TidyMusic(p)
+	maintenance.BackfillExtras(p)
+	lyrics.Backfill(p)
+	ix.Flush(time.Minute) // (genres are looked up for the albums the index lists)
+	genres.Backfill(p, d)
 	images.Warm(p, d, bus.LibBump)
 }
 
 // tidy: after the last download, the music library is tidied and new albums'
-// genres looked up (Python, by the filing rules), then thumbnails warmed.
-func tidy(p *config.Paths, d *sql.DB, bus *events.Bus) {
+// genres looked up, then thumbnails warmed.
+func tidy(p *config.Paths, d *sql.DB, bus *events.Bus, ix *index.Indexer) {
 	if os.Getenv("TUBEGRAB_HOUSEKEEPING") == "0" {
 		return
 	}
-	if _, err := python.Run(p, "tubegrab.tools", map[string]string{"do": "tidy"}); err != nil {
-		log.Printf("tidy failed: %v", err)
-	}
+	maintenance.TidyMusic(p)
+	ix.Flush(time.Minute)
+	genres.Backfill(p, d)
 	images.Warm(p, d, bus.LibBump)
 }

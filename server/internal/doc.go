@@ -8,6 +8,7 @@
 //	naming       names for library things
 //	files        safe library paths, collection kinds
 //	tags         tags, covers and lyrics written into songs (ffmpeg)
+//	ytdlp        running yt-dlp, which fetches from YouTube and other sites
 //	db           the SQLite library index: schema, connections, row output
 //	images       thumbnails, covers, grid-sized copies
 //	transcripts  captions → timed text
@@ -16,10 +17,13 @@
 //	favorites    hearted and disliked artists, albums and songs
 //	albums       recognising fan-upload playlists as albums (MusicBrainz)
 //	genres       album and artist genres (MusicBrainz)
+//	moves        Music ⇄ Videos, collection edits
+//	maintenance  tidying the music library, older layouts, backfills
 //	index        the background indexer
 //	python       the Python helpers: downloads, reorganising by the filing rules
 //	jobs         downloads: the queue, a worker process per job, status
 //	api          HTTP: routes, compression, the built UI
+//	testlib      a throwaway library for tests
 //
 // It mirrors the Python package's map in tubegrab/__init__.py, which the Go
 // server replaces area by area; the download worker (tubegrab/worker.py, which
@@ -27,4 +31,4 @@
 package internal
 
 // Layers is the order above, for layers_test.go.
-var Layers = []string{"config", "events", "meta", "naming", "files", "tags", "db", "images", "transcripts", "lyrics", "playlists", "favorites", "albums", "genres", "index", "python", "jobs", "api"}
+var Layers = []string{"config", "events", "meta", "naming", "files", "tags", "ytdlp", "db", "images", "transcripts", "lyrics", "playlists", "favorites", "albums", "genres", "moves", "maintenance", "index", "python", "jobs", "api", "testlib"}

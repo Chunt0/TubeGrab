@@ -1,8 +1,6 @@
 package api
 
 import (
-	"encoding/json"
-	"io"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -11,9 +9,11 @@ import (
 
 	"tubegrab/internal/files"
 	"tubegrab/internal/images"
+	"tubegrab/internal/lyrics"
 	"tubegrab/internal/meta"
+	"tubegrab/internal/moves"
 	"tubegrab/internal/playlists"
-	"tubegrab/internal/python"
+	"tubegrab/internal/tags"
 )
 
 // filesDelete deletes one library file.
@@ -186,21 +186,15 @@ func (s *Server) setFolderCover(key string, edit func(map[string]any) string) (s
 	return old, meta.WriteJSON(s.P, s.P.Folders, folders)
 }
 
-// embedCover writes the cover into every song of an album (tags are written
-// by the Python helper, with mutagen).
+// embedCover writes the cover into every song of an album.
 func (s *Server) embedCover(folder, jpg string) {
 	entries, _ := os.ReadDir(folder)
-	var songs []string
 	for _, e := range entries {
 		if e.Type().IsRegular() && meta.Kind(e.Name()) == "audio" && files.IsMediaName(e.Name()) {
-			songs = append(songs, meta.Rel(s.P, filepath.Join(folder, e.Name())))
+			if err := tags.EmbedCover(filepath.Join(folder, e.Name()), jpg); err != nil {
+				logf("embedding the cover in %s: %v", e.Name(), err)
+			}
 		}
-	}
-	if len(songs) == 0 {
-		return
-	}
-	if _, err := python.Run(s.P, "tubegrab.tools", map[string]any{"do": "embed_cover", "files": songs, "jpg": jpg}); err != nil {
-		logf("embedding the cover in %s: %v", meta.Rel(s.P, folder), err)
 	}
 }
 
@@ -242,53 +236,17 @@ func (s *Server) collectionCoverUpload(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 }
 
-// The filing rules (naming, MusicBrainz albums, tags) live in Python once, for
-// downloads and these alike: moves, collection edits and lyrics lookups are
-// answered by the helper (python -m tubegrab.tools).
-
 func (s *Server) move(w http.ResponseWriter, r *http.Request) {
-	s.askPython(w, map[string]any{"do": "move", "body": jsonBody(r)})
+	code, answer := moves.Move(s.P, body(r))
+	writeJSON(w, code, answer)
 }
 
 func (s *Server) collectionEdit(w http.ResponseWriter, r *http.Request) {
-	s.askPython(w, map[string]any{"do": "edit", "body": jsonBody(r)})
+	code, answer := moves.Edit(s.P, body(r))
+	writeJSON(w, code, answer)
 }
 
 func (s *Server) lyricsRefresh(w http.ResponseWriter, r *http.Request) {
-	s.askPython(w, map[string]any{"do": "lyrics", "name": r.PathValue("name")})
-}
-
-// jsonBody: the request's JSON value, whatever it is (the helper takes {} for
-// anything but an object), nil if it isn't JSON.
-func jsonBody(r *http.Request) any {
-	b, _ := io.ReadAll(http.MaxBytesReader(nil, r.Body, maxBody))
-	var v any
-	if json.Unmarshal(b, &v) != nil {
-		return nil
-	}
-	return v
-}
-
-func (s *Server) askPython(w http.ResponseWriter, req map[string]any) {
-	msgs, err := python.Run(s.P, "tubegrab.tools", req)
-	for _, m := range msgs {
-		raw, ok := m["answer"]
-		if !ok {
-			continue
-		}
-		var a struct {
-			Status int             `json:"status"`
-			Body   json.RawMessage `json:"body"`
-		}
-		if json.Unmarshal(raw, &a) == nil && a.Status != 0 {
-			w.Header().Set("Content-Type", "application/json")
-			w.WriteHeader(a.Status)
-			w.Write(a.Body)
-			return
-		}
-	}
-	if err == nil {
-		err = io.ErrUnexpectedEOF
-	}
-	serverError(w, err)
+	code, answer := lyrics.Refresh(s.P, r.PathValue("name"))
+	writeJSON(w, code, answer)
 }

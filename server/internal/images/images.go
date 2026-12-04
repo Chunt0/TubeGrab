@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"tubegrab/internal/config"
@@ -125,4 +126,18 @@ func hash16(s string) string { return hash(s)[:16] }
 func exists(path string) bool {
 	_, err := os.Stat(path)
 	return err == nil
+}
+
+// CropSquare crops a picture to its centre square, in place (YouTube shows
+// square album art centred in a 16:9 frame). Left as it was if ffmpeg fails.
+func CropSquare(path string) {
+	ext := filepath.Ext(path)
+	tmp := strings.TrimSuffix(path, ext) + ".sq" + ext
+	if ffmpeg(30*time.Second, "-i", path, "-vf", "crop='min(iw,ih)':'min(iw,ih)'", "-q:v", "2", "-y", tmp) != nil {
+		os.Remove(tmp)
+		return
+	}
+	if os.Rename(tmp, path) != nil {
+		os.Remove(tmp)
+	}
 }

@@ -28,6 +28,9 @@ func TestLayers(t *testing.T) {
 		}
 		files, _ := filepath.Glob(filepath.Join(me, "*.go"))
 		for _, f := range files {
+			if strings.HasSuffix(f, "_test.go") { // (tests may use any package; Go forbids cycles)
+				continue
+			}
 			af, err := parser.ParseFile(token.NewFileSet(), f, nil, parser.ImportsOnly)
 			if err != nil {
 				t.Fatal(err)

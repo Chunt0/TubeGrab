@@ -5,7 +5,10 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
+	"fmt"
 	"os"
+	"path/filepath"
+	"strings"
 	"sync"
 	"time"
 
@@ -229,4 +232,140 @@ func NewID(n int) string {
 	b := make([]byte, (n+1)/2)
 	rand.Read(b)
 	return hex.EncodeToString(b)[:n]
+}
+
+// The fields of yt-dlp's metadata a download keeps (.meta/<id>.json).
+var keepFields = []string{"id", "title", "track", "artist", "album", "uploader", "channel", "channel_url",
+	"upload_date", "release_year", "duration", "webpage_url", "view_count", "playlist_title", "playlist_id",
+	"playlist_index", "chapters"}
+
+// WriteMeta records a video's metadata (the kept fields of info, extra on top,
+// what was there before kept where not given). Takes the meta lock.
+func WriteMeta(p *config.Paths, info, extra map[string]any) error {
+	if err := p.MetaLock.Lock(); err != nil {
+		return err
+	}
+	defer p.MetaLock.Unlock()
+	return WriteMetaHeld(p, info, extra)
+}
+
+// WriteMetaHeld is WriteMeta for a caller holding the meta lock.
+func WriteMetaHeld(p *config.Paths, info, extra map[string]any) error {
+	vid := Str(info["id"])
+	if vid == "" {
+		return nil
+	}
+	m := map[string]any{}
+	for _, k := range keepFields {
+		if v, ok := info[k]; ok && v != nil {
+			m[k] = v
+		}
+	}
+	if d := Str(info["description"]); d != "" {
+		r := []rune(d)
+		m["description"] = string(r[:min(5000, len(r))])
+	}
+	for k, v := range extra {
+		if v != nil {
+			m[k] = v
+		}
+	}
+	m["fetched_at"] = Now()
+	path := filepath.Join(p.Meta, vid+".json")
+	old := map[string]any{}
+	ReadJSONNumbers(path, &old)
+	for k, v := range old {
+		if _, ok := m[k]; !ok {
+			m[k] = v
+		}
+	}
+	if err := WriteJSON(p, path, m); err != nil {
+		return err
+	}
+	MetaChanged(Change{Vids: []string{vid}})
+	return nil
+}
+
+// IndexSet records a video's library file (takes the meta lock).
+func IndexSet(p *config.Paths, vid, kind, rel string) error {
+	if err := p.MetaLock.Lock(); err != nil {
+		return err
+	}
+	defer p.MetaLock.Unlock()
+	idx := Index(p)
+	idx[vid+":"+kind] = rel
+	return WriteJSON(p, p.Index, idx)
+}
+
+// IndexMove re-points index entries after a file or folder moved (takes the meta lock).
+func IndexMove(p *config.Paths, oldPrefix, newPrefix string) error {
+	if err := p.MetaLock.Lock(); err != nil {
+		return err
+	}
+	defer p.MetaLock.Unlock()
+	return IndexMoveHeld(p, oldPrefix, newPrefix)
+}
+
+// IndexMoveHeld is IndexMove for a caller holding the meta lock.
+func IndexMoveHeld(p *config.Paths, oldPrefix, newPrefix string) error {
+	idx := Index(p)
+	for k, v := range idx {
+		if v == oldPrefix || strings.HasPrefix(v, oldPrefix+"/") {
+			idx[k] = newPrefix + v[len(oldPrefix):]
+		}
+	}
+	return WriteJSON(p, p.Index, idx)
+}
+
+// NoteFolder records a collection's title (if it has none) and link (takes the meta lock).
+func NoteFolder(p *config.Paths, key string, title, url any) error {
+	if key == "" || (!Truthy(title) && !Truthy(url)) {
+		return nil
+	}
+	if err := p.MetaLock.Lock(); err != nil {
+		return err
+	}
+	defer p.MetaLock.Unlock()
+	folders := map[string]map[string]any{}
+	ReadJSONNumbers(p.Folders, &folders)
+	e := folders[key]
+	if e == nil {
+		e = map[string]any{}
+	}
+	if Truthy(title) {
+		if _, ok := e["title"]; !ok {
+			e["title"] = title
+		}
+	}
+	if Truthy(url) {
+		e["url"] = url
+	}
+	folders[key] = e
+	return WriteJSON(p, p.Folders, folders)
+}
+
+// Unique: a library name (no extension) that doesn't clobber a different
+// video's file of the same kind: "Title", else "Title (2)", "Title (3)"…
+func Unique(p *config.Paths, relNoExt, ext, vid string) string {
+	owners := IDsByPath(Index(p))
+	audio := config.AudioExts[strings.ToLower(ext)]
+	candidate := relNoExt
+	for n := 2; ; n++ {
+		full := filepath.Join(p.Downloads, filepath.FromSlash(candidate))
+		matches, _ := filepath.Glob(filepath.Join(filepath.Dir(full), filepath.Base(full)+".*"))
+		mine := true
+		for _, m := range matches {
+			if !config.IsMedia(m) || (Kind(m) == "audio") != audio {
+				continue
+			}
+			if owners[Rel(p, m)] != vid {
+				mine = false
+				break
+			}
+		}
+		if mine {
+			return candidate
+		}
+		candidate = fmt.Sprintf("%s (%d)", relNoExt, n)
+	}
 }
