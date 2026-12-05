@@ -568,6 +568,16 @@ func writeSteps(t *testing.T) []step {
 		s("POST", "/api/collections/delete", obj{"key": "Music/Primus"}),
 		s("POST", "/api/collections/delete", obj{"key": "Videos/Old Stuff"}),
 		s("POST", "/api/collections/delete", obj{"key": "Videos/Nope"}),
+		// settings: YouTube cookies (counts only, never the values)
+		s("GET", "/api/settings", nil),
+		s("POST", "/api/settings/cookies", obj{"text": ".google.com\tTRUE\t/\tTRUE\t0\tNID\tx\n"}),
+		s("POST", "/api/settings/cookies", obj{"text": "SID=abc"}),
+		s("POST", "/api/settings/cookies", obj{"text": 5}),
+		s("POST", "/api/settings/cookies", obj{"text": "# Netscape HTTP Cookie File\n.youtube.com\tTRUE\t/\tTRUE\t4102444800\tSID\tfake\n" +
+			".youtube.com\tTRUE\t/\tTRUE\t1000\tOLD\tfake\n"}),
+		s("GET", "/api/settings", nil),
+		s("DELETE", "/api/settings/cookies", nil),
+		s("GET", "/api/settings", nil),
 		// downloads (a fake yt-dlp: fakeytdlp/)
 		s("POST", "/api/download", obj{"url": "https://youtu.be/first-song", "format": "1080p"}),
 		s("POST", "/api/download", obj{"url": "https://youtu.be/dlfail", "playlist": false}),

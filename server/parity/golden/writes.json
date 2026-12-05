@@ -1162,6 +1162,137 @@
   },
   {
    "answer": {
+    "headers": {
+     "cache-control": "no-store"
+    },
+    "json": {
+     "cookies": {
+      "count": 0,
+      "expired": 0,
+      "set": false,
+      "youtube": 0
+     }
+    },
+    "status": 200,
+    "type": "application/json"
+   },
+   "method": "GET",
+   "url": "/api/settings"
+  },
+  {
+   "answer": {
+    "headers": {},
+    "json": {
+     "error": "There are no YouTube cookies in it. Export them while on youtube.com, signed in."
+    },
+    "status": 400,
+    "type": "application/json"
+   },
+   "method": "POST",
+   "url": "/api/settings/cookies"
+  },
+  {
+   "answer": {
+    "headers": {},
+    "json": {
+     "error": "Line 1 isn't a cookie (a cookies.txt line has 7 tab-separated fields)."
+    },
+    "status": 400,
+    "type": "application/json"
+   },
+   "method": "POST",
+   "url": "/api/settings/cookies"
+  },
+  {
+   "answer": {
+    "headers": {},
+    "json": {
+     "error": "Paste the cookies first."
+    },
+    "status": 400,
+    "type": "application/json"
+   },
+   "method": "POST",
+   "url": "/api/settings/cookies"
+  },
+  {
+   "answer": {
+    "headers": {
+     "cache-control": "no-store"
+    },
+    "json": {
+     "cookies": {
+      "count": 2,
+      "expired": 1,
+      "set": true,
+      "youtube": 2
+     }
+    },
+    "status": 200,
+    "type": "application/json"
+   },
+   "method": "POST",
+   "url": "/api/settings/cookies"
+  },
+  {
+   "answer": {
+    "headers": {
+     "cache-control": "no-store"
+    },
+    "json": {
+     "cookies": {
+      "count": 2,
+      "expired": 1,
+      "set": true,
+      "youtube": 2
+     }
+    },
+    "status": 200,
+    "type": "application/json"
+   },
+   "method": "GET",
+   "url": "/api/settings"
+  },
+  {
+   "answer": {
+    "headers": {
+     "cache-control": "no-store"
+    },
+    "json": {
+     "cookies": {
+      "count": 0,
+      "expired": 0,
+      "set": false,
+      "youtube": 0
+     }
+    },
+    "status": 200,
+    "type": "application/json"
+   },
+   "method": "DELETE",
+   "url": "/api/settings/cookies"
+  },
+  {
+   "answer": {
+    "headers": {
+     "cache-control": "no-store"
+    },
+    "json": {
+     "cookies": {
+      "count": 0,
+      "expired": 0,
+      "set": false,
+      "youtube": 0
+     }
+    },
+    "status": 200,
+    "type": "application/json"
+   },
+   "method": "GET",
+   "url": "/api/settings"
+  },
+  {
+   "answer": {
     "headers": {},
     "json": {
      "job": {

@@ -61,7 +61,7 @@ func Load() (*Paths, error) {
 	meta := filepath.Join(dl, ".meta")
 	cookies := os.Getenv("TUBEGRAB_COOKIES")
 	if cookies == "" {
-		cookies = filepath.Join(base, "cookies.txt")
+		cookies = filepath.Join(meta, "cookies.txt") // (set in Settings; kept with the library)
 	}
 	p := &Paths{
 		Base: base, Downloads: dl, Meta: meta,

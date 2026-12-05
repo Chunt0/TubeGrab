@@ -48,6 +48,8 @@ bin/grab links.txt                # queue downloads (tubegrab grab)
 ```
 
 `TUBEGRAB_DOWNLOADS=<dir>` points the server at another library; use a copy, never the NAS share.
+YouTube cookies (Settings) live in `.meta/cookies.txt` (0600; `TUBEGRAB_COOKIES` overrides): never
+send their values back or log them. Each yt-dlp run gets its own copy (`ytdlp.Command`).
 `TUBEGRAB_OFFLINE=1` keeps the server off MusicBrainz and LRCLIB; `TUBEGRAB_HOUSEKEEPING=0`
 skips the start-up and after-download tidying; `TUBEGRAB_YTDLP` picks the yt-dlp program.
 

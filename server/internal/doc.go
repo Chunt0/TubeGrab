@@ -2,7 +2,8 @@
 // layered, lowest first; a package imports only from packages above it in this
 // list (layers_test.go checks it), so there are no cycles:
 //
-//	config       paths, formats, the lock shared with the download workers
+//	config       paths, formats, file modes, the lock on .meta files
+//	cookies      the YouTube cookies yt-dlp sends (Settings)
 //	events       change notifications for /api/events
 //	meta         the .meta store: index.json, folders.json, per-video metadata
 //	naming       names for library things
@@ -30,4 +31,4 @@
 package internal
 
 // Layers is the order above, for layers_test.go.
-var Layers = []string{"config", "events", "meta", "naming", "files", "tags", "ytdlp", "db", "images", "transcripts", "lyrics", "playlists", "favorites", "albums", "genres", "moves", "maintenance", "download", "index", "jobs", "api", "grab", "testlib"}
+var Layers = []string{"config", "cookies", "events", "meta", "naming", "files", "tags", "ytdlp", "db", "images", "transcripts", "lyrics", "playlists", "favorites", "albums", "genres", "moves", "maintenance", "download", "index", "jobs", "api", "grab", "testlib"}

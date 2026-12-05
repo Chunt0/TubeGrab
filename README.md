@@ -157,8 +157,12 @@ however you installed it.
 
 If YouTube answers with "Sign in to confirm you're not a bot" for some
 content (usually only matters for age-restricted or member videos), export
-your browser cookies in Netscape format to `cookies.txt` in this folder and
-restart — it is picked up automatically.
+your youtube.com cookies from a browser where you're signed in, either as a
+Netscape `cookies.txt` (e.g. the "Get cookies.txt LOCALLY" extension) or as a JSON
+export (Cookie-Editor), and paste or upload them in **Settings** (the gear; on a
+phone, Search → Settings). They're kept in the library as `.meta/cookies.txt`,
+readable only by the server's user, and the app only ever shows how many there
+are. `TUBEGRAB_COOKIES` points at another file.
 
 ## Command line
 

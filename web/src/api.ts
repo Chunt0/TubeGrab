@@ -152,6 +152,10 @@ export const songRef = (f: Pick<LibraryFile, "id" | "kind" | "name">) => (f.id ?
 
 export type PlaylistPatch = Partial<{ title: string; description: string; notes: string; items: string[]; cover_item: string | null }>;
 
+/** Saved YouTube cookies, as counts (the server never sends them back). */
+export interface CookieStatus { set: boolean; count: number; youtube: number; expired: number }
+export interface Settings { cookies: CookieStatus }
+
 export class HttpError extends Error {
   constructor(message: string, public status: number) { super(message); }
 }
@@ -231,6 +235,10 @@ export const api = {
   /** a file (`name`) or a whole collection (`key`) → Music, or the video side */
   move: (target: { name: string } | { key: string }, to: "Music" | "Videos") =>
     req<{ name?: string; key?: string | null }>("/api/move", post({ ...target, to })),
+  settings: () => req<Settings>("/api/settings"),
+  /** a Netscape cookies.txt, or a JSON export from a cookie extension */
+  saveCookies: (text: string) => req<Settings>("/api/settings/cookies", post({ text })).then((r) => r.cookies),
+  removeCookies: () => req<Settings>("/api/settings/cookies", { method: "DELETE" }).then((r) => r.cookies),
   editCollection: (key: string, fields: { title?: string; artist?: string; year?: string }) =>
     req<{ key: string }>("/api/collections/edit", post({ key, ...fields })).then((r) => r.key),
 };

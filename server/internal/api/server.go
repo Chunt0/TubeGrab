@@ -78,7 +78,11 @@ func New(p *config.Paths, d *sql.DB, bus *events.Bus) *Server {
 		"POST /api/download":                 s.download,
 		"GET /api/jobs":                      s.jobsList,
 		"POST /api/jobs/{id}/cancel":         s.jobCancel,
-		// by the filing rules, in Python (tubegrab.tools)
+		// settings
+		"GET /api/settings":            s.settings,
+		"POST /api/settings/cookies":   s.cookiesSave,
+		"DELETE /api/settings/cookies": s.cookiesRemove,
+		// by the filing rules
 		"POST /api/move":             s.move,
 		"POST /api/collections/edit": s.collectionEdit,
 		"POST /api/lyrics/{name...}": s.lyricsRefresh,
@@ -109,7 +113,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 }
 
 func noFlush(p string) bool {
-	for _, pre := range []string{"/api/progress", "/api/download", "/api/jobs", "/api/playlists"} {
+	for _, pre := range []string{"/api/progress", "/api/download", "/api/jobs", "/api/playlists", "/api/settings"} {
 		if strings.HasPrefix(p, pre) {
 			return true
 		}

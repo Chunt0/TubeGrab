@@ -13,8 +13,10 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync"
 
 	"tubegrab/internal/config"
+	"tubegrab/internal/cookies"
 )
 
 // Executable: TUBEGRAB_YTDLP, else yt-dlp on PATH.
@@ -31,8 +33,7 @@ func exists(p string) bool {
 }
 
 // Common: the options every run gets: a JavaScript runtime for YouTube's
-// player challenges (bun in the image, else deno or node) and the cookies file
-// when there is one.
+// player challenges (bun in the image, else deno or node).
 func Common(p *config.Paths) []string {
 	var args []string
 	for _, name := range []string{"bun", "deno", "node"} {
@@ -47,18 +48,101 @@ func Common(p *config.Paths) []string {
 			break
 		}
 	}
-	if exists(p.Cookies) {
-		args = append(args, "--cookies", p.Cookies)
-	}
 	return args
 }
 
-// Command: yt-dlp with the common options and these.
-func Command(ctx context.Context, p *config.Paths, args ...string) *exec.Cmd {
+// Cmd is a yt-dlp run: an exec.Cmd whose Start, Run and Wait also settle the
+// run's cookie jar.
+type Cmd struct {
+	*exec.Cmd
+	done func()
+}
+
+func (c *Cmd) finish() {
+	if c.done != nil {
+		c.done()
+		c.done = nil
+	}
+}
+
+func (c *Cmd) Start() error {
+	err := c.Cmd.Start()
+	if err != nil {
+		c.finish()
+	}
+	return err
+}
+
+func (c *Cmd) Run() error {
+	err := c.Cmd.Run()
+	c.finish()
+	return err
+}
+
+func (c *Cmd) Output() ([]byte, error) {
+	out, err := c.Cmd.Output()
+	c.finish()
+	return out, err
+}
+
+func (c *Cmd) CombinedOutput() ([]byte, error) {
+	out, err := c.Cmd.CombinedOutput()
+	c.finish()
+	return out, err
+}
+
+func (c *Cmd) Wait() error {
+	err := c.Cmd.Wait()
+	c.finish()
+	return err
+}
+
+// Command: yt-dlp with the common options, the saved cookies (Settings) and these.
+func Command(ctx context.Context, p *config.Paths, args ...string) *Cmd {
 	all := append([]string{"--ignore-config", "--no-warnings"}, Common(p)...)
+	jar, done := cookieJar(p)
+	if jar != "" {
+		all = append(all, "--cookies", jar)
+	}
 	cmd := exec.CommandContext(ctx, Executable(p), append(all, args...)...)
 	cmd.Dir = p.Meta
-	return cmd
+	return &Cmd{Cmd: cmd, done: done}
+}
+
+var jarMu sync.Mutex
+
+// cookieJar: the run's own copy of the saved cookies. yt-dlp writes its jar
+// back when it exits (YouTube rotates cookies, and the newer ones last
+// longer); that is kept only if the saved cookies weren't replaced or removed
+// meanwhile, so a running download never undoes a change made in Settings.
+func cookieJar(p *config.Paths) (string, func()) {
+	saved, err := os.ReadFile(p.Cookies)
+	if err != nil || len(saved) == 0 {
+		return "", nil
+	}
+	f, err := os.CreateTemp(p.Meta, ".cookies-run-*") // (0600, like the saved ones)
+	if err != nil {
+		return "", nil
+	}
+	_, werr := f.Write(saved)
+	if f.Close() != nil || werr != nil {
+		os.Remove(f.Name())
+		return "", nil
+	}
+	return f.Name(), func() {
+		defer os.Remove(f.Name())
+		jarMu.Lock()
+		defer jarMu.Unlock()
+		now, err := os.ReadFile(p.Cookies)
+		if err != nil || !bytes.Equal(now, saved) {
+			return
+		}
+		after, err := os.ReadFile(f.Name())
+		if err != nil || len(after) == 0 || bytes.Equal(after, saved) {
+			return
+		}
+		cookies.WriteFile(p.Cookies, after)
+	}
 }
 
 // JSON runs yt-dlp with these options (which should print one JSON document,

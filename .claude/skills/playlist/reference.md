@@ -54,6 +54,11 @@ library *name* is a file's path inside the library, e.g.
   every file in it (409 while downloads run). Deleting is for good: only when the
   user asked, after they've seen the list.
 
+- `GET /api/settings` → `{cookies: {set, count, youtube, expired}}`: the YouTube
+  cookies the user saved in Settings, as counts only. `POST /api/settings/cookies`
+  `{text}` (a cookies.txt or a JSON cookie export; 400 without youtube.com cookies) and
+  `DELETE /api/settings/cookies` change them: only when the user asks, with their cookies.
+
 A song dislike is kept after its file is deleted (it then matches no file); an
 album's goes with its folder.
 

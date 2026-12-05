@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Film, ListMusic, Loader2, Music2, Search } from "lucide-react";
+import { Film, ListMusic, Loader2, Music2, Search, Settings } from "lucide-react";
 import { Link, useRouter } from "../router";
 import { useStore } from "../store";
 import { cx } from "../lib/format";
@@ -73,6 +73,10 @@ export function Shell({ children }: { children: ReactNode }) {
             )}
             <Kbd>⌘K</Kbd>
           </button>
+          <Link to="/settings" title="Settings"
+            className={cx("-ml-3 grid size-8 place-items-center rounded-sm transition-colors hover:text-fg", useActive("/settings") ? "text-fg" : "text-faint")}>
+            <Settings className="size-4" />
+          </Link>
         </div>
       </header>
 

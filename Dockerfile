@@ -46,7 +46,6 @@ COPY --from=web /web/dist ./web/dist
 
 ENV TUBEGRAB_DOWNLOADS=/downloads \
     TUBEGRAB_BASE=/app \
-    TUBEGRAB_COOKIES=/config/cookies.txt \
     TUBEGRAB_PORT=8765 \
     PUID=1026 \
     PGID=100 \

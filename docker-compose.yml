@@ -23,5 +23,3 @@ services:
     volumes:
       # Where the library lives on the NAS — must be an existing shared folder path.
       - /volume1/chunt/media/YouTube:/downloads
-      # Optional: put a Netscape-format cookies.txt here (only if YouTube asks you to sign in).
-      # - /volume1/docker/tubegrab:/config

@@ -214,6 +214,9 @@ function Panel({ prefill, close }: { prefill: string; close: () => void }) {
             <Link to="/downloads" onClick={close} className="flex items-center justify-between py-1 text-[12.5px] text-muted hover:text-fg">
               Downloads <ChevronRight className="size-3.5" />
             </Link>
+            <Link to="/settings" onClick={close} className="flex items-center justify-between py-1 text-[12.5px] text-muted hover:text-fg">
+              Settings <ChevronRight className="size-3.5" />
+            </Link>
           </div>
         )}
       </div>
