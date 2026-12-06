@@ -4,6 +4,7 @@ import {
   SkipBack, SkipForward, Volume1, Volume2, VolumeX,
 } from "lucide-react";
 import { usePlayer } from "../player";
+import { thumbUrl } from "../api";
 import { cx, duration } from "../lib/format";
 import { chapterAt, segmentAt, useTranscript } from "../lib/transcript";
 import { useMediaState } from "../lib/media";
@@ -205,6 +206,10 @@ export function PlayerStage({ music }: { music: boolean }) {
         !shown && "cursor-none")}
     >
       <div ref={slot} className={cx("w-full", fs ? "h-full" : music ? "aspect-square max-h-[62dvh] sm:aspect-video sm:max-h-[78vh]" : "aspect-video sm:max-h-[78vh]")} />
+      {/* songs: the cover as an image; iOS Safari drops a video's poster once audio starts */}
+      {file?.kind === "audio" && (
+        <img src={thumbUrl(file.name, file.art, true)} alt="" className="pointer-events-none absolute inset-0 size-full object-contain" />
+      )}
 
       {/* gesture layer */}
       <div className="absolute inset-0 touch-manipulation" onPointerUp={onUp} />

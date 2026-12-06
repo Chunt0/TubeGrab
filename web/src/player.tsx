@@ -406,8 +406,13 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
                 : "sm:inset-x-auto sm:bottom-4 sm:right-4 sm:block sm:h-auto sm:w-[360px]"),
         )}
       >
-        <div ref={parking}
-          className={cx("shrink-0 bg-black", !showMini ? "aspect-video" : audio ? "aspect-square h-full sm:h-12 sm:rounded-sm sm:overflow-hidden" : "aspect-video h-full sm:h-auto sm:w-full")} />
+        <div className={cx("relative shrink-0 bg-black", !showMini ? "aspect-video" : audio ? "aspect-square h-full sm:h-12 sm:rounded-sm sm:overflow-hidden" : "aspect-video h-full sm:h-auto sm:w-full")}>
+          <div ref={parking} className="size-full" />
+          {/* the cover as an image: iOS Safari drops a video's poster once audio starts */}
+          {showMini && audio && file && (
+            <img src={thumbUrl(file.name, file.art, true)} alt="" className="pointer-events-none absolute inset-0 size-full object-cover" />
+          )}
+        </div>
         {showMini && file && (
           <MiniControls el={el} file={file} audio={audio} hasNext={hasNext} next={next} prev={prev} onOpen={openPage} onClose={close} />
         )}
