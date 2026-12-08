@@ -548,6 +548,14 @@ func writeSteps(t *testing.T) []step {
 		s("POST", "/api/collections/cover/upload", upload{name: "me.jpg", data: jpg, form: map[string]string{"key": "Music/AC-DC/Back in Black (1980)"}}),
 		s("POST", "/api/collections/cover/upload", upload{name: "x.txt", data: []byte("nope"), form: map[string]string{"key": "Videos/Legacy"}}),
 		s("POST", "/api/collections/cover/upload", upload{name: "me.jpg", data: jpg, form: map[string]string{"key": "Videos/Nope"}}),
+		// notes on songs (the player's Notes tab)
+		s("POST", "/api/notes/"+army, obj{"text": "  ## Lesson\n**Tempo:** 111 BPM  "}),
+		s("GET", "/api/watch/"+army, nil),
+		s("POST", "/api/notes/"+bells, obj{"text": "a note to keep"}),
+		s("POST", "/api/notes/nope.mp4", obj{"text": "x"}),
+		s("POST", "/api/notes/"+army, obj{"note": "x"}),
+		s("POST", "/api/notes/"+army, obj{"text": ""}),
+		s("GET", "/api/watch/"+army, nil),
 		// by the filing rules
 		s("POST", "/api/lyrics/"+tommy, nil),
 		s("POST", "/api/lyrics/Music/nope.m4a", nil),
@@ -597,7 +605,7 @@ func writeSteps(t *testing.T) []step {
 var (
 	readsAfter = []string{"/api/playlists", "/api/playlists/{P0}", "/api/playlists/aaaaaaaaaa", "/api/favorites", "/api/dislikes",
 		"/api/progress", "/api/library", "/api/files?sort=plays", "/api/files?fav=1", "/api/files?sort=title"}
-	metaFiles    = []string{"progress.json", "plays.json", "favorites.json", "dislikes.json", "folders.json", "playlists.json", "index.json"}
+	metaFiles    = []string{"progress.json", "plays.json", "favorites.json", "dislikes.json", "folders.json", "playlists.json", "index.json", "notes.json"}
 	expected5xx  = map[string]bool{"POST /api/lyrics/" + tommy: true} // LRCLIB is offline here: 502
 	downloadsEnd = [][2]string{{"HTTPS://youtu.be/refused", "error"}, {"https://youtu.be/dlfail", "error"},
 		{"https://youtu.be/first-song", "complete"}}

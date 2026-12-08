@@ -19,6 +19,7 @@ import (
 	"tubegrab/internal/favorites"
 	"tubegrab/internal/files"
 	"tubegrab/internal/meta"
+	"tubegrab/internal/notes"
 	"tubegrab/internal/playlists"
 )
 
@@ -281,7 +282,11 @@ func (s *Server) watch(w http.ResponseWriter, r *http.Request) {
 			dec.Decode(&coll)
 		}
 	}
-	out := map[string]any{"file": f, "collection": coll, "playlist": nil, "prev": nil, "next": []*db.File{}}
+	var note any
+	if n := notes.For(s.P, name, nil); n != "" {
+		note = n
+	}
+	out := map[string]any{"file": f, "collection": coll, "note": note, "playlist": nil, "prev": nil, "next": []*db.File{}}
 	if pid := r.URL.Query().Get("list"); pid != "" {
 		if pl := playlists.Get(s.P, pid); pl != nil {
 			idx := meta.Index(s.P)

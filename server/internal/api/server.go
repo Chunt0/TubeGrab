@@ -86,6 +86,7 @@ func New(p *config.Paths, d *sql.DB, bus *events.Bus) *Server {
 		"POST /api/move":             s.move,
 		"POST /api/collections/edit": s.collectionEdit,
 		"POST /api/lyrics/{name...}": s.lyricsRefresh,
+		"POST /api/notes/{name...}":  s.noteSet,
 	}
 	for pattern, h := range routes {
 		s.mux.HandleFunc(pattern, h)
@@ -113,7 +114,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 }
 
 func noFlush(p string) bool {
-	for _, pre := range []string{"/api/progress", "/api/download", "/api/jobs", "/api/playlists", "/api/settings"} {
+	for _, pre := range []string{"/api/progress", "/api/download", "/api/jobs", "/api/playlists", "/api/settings", "/api/notes"} {
 		if strings.HasPrefix(p, pre) {
 			return true
 		}

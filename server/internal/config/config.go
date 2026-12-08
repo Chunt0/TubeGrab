@@ -21,6 +21,7 @@ type Paths struct {
 	Thumbs    string // ffmpeg poster-frame cache (fallback)
 	Small     string // grid-sized copies of thumbnails and covers
 	Playlists string // the user's own playlists (references, not copies)
+	Notes     string // notes on songs, {ref: text}, shown in the player's Notes tab
 	PLCovers  string // uploaded playlist pictures
 	Covers    string // uploaded album / collection pictures
 	Favorites string
@@ -70,6 +71,7 @@ func Load() (*Paths, error) {
 		Thumbs:     filepath.Join(meta, "thumbs"),
 		Small:      filepath.Join(meta, "thumbs", "sm"),
 		Playlists:  filepath.Join(meta, "playlists.json"),
+		Notes:      filepath.Join(meta, "notes.json"),
 		PLCovers:   filepath.Join(meta, "playlists"),
 		Covers:     filepath.Join(meta, "covers"),
 		Favorites:  filepath.Join(meta, "favorites.json"),

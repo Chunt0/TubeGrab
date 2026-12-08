@@ -45,6 +45,12 @@ library *name* is a file's path inside the library, e.g.
   notes); while a song plays from the playlist, a Notes tab shows that song's note
   and the playlist's. No notes: no drop-down, no tab. Text: paragraphs, `## ` headings,
   `- ` lists, `**bold**`.
+- `POST /api/notes/<name>` `{text}` → `{name, note}`: a song's own note (a lesson, an
+  analysis), up to 20000 characters; `""` removes it. Unlike a playlist's song notes it
+  shows wherever the song plays: `GET /api/watch/<name>` carries it as `note`, and the
+  player's Notes tab shows it first, then the playlist's note on the song (if different)
+  and the playlist's notes. Same text format as playlist notes. Notes on files without a
+  YouTube id follow moves and renames.
 - `POST /api/favorites` `{kind: "artist"|"album"|"song", id, on}`: id is the
   artist name, the album's collection key, or the song's name. Answer: the
   favorites. Hearting something takes away its dislike.

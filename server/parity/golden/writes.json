@@ -957,6 +957,265 @@
    "answer": {
     "headers": {},
     "json": {
+     "name": "Music/Björk/Post (1995)/01 - Army of Me.m4a",
+     "note": "## Lesson\n**Tempo:** 111 BPM"
+    },
+    "status": 200,
+    "type": "application/json"
+   },
+   "method": "POST",
+   "url": "/api/notes/Music/Björk/Post (1995)/01 - Army of Me.m4a"
+  },
+  {
+   "answer": {
+    "headers": {
+     "cache-control": "no-cache"
+    },
+    "json": {
+     "collection": {
+      "art": "bjork000001",
+      "artist": "Björk",
+      "count": 2,
+      "cover_url": null,
+      "covers": [
+       {
+        "name": "Music/Björk/Post (1995)/01 - Army of Me.m4a",
+        "tv": "<v>"
+       },
+       {
+        "name": "Music/Björk/Post (1995)/02 - Hyper-ballad.m4a",
+        "tv": "<v>"
+       }
+      ],
+      "duration": 6.0,
+      "first": "Music/Björk/Post (1995)/01 - Army of Me.m4a",
+      "genres": [],
+      "key": "Music/Björk/Post (1995)",
+      "kind": "album",
+      "section": "Music",
+      "size": 390456,
+      "title": "Post",
+      "updated": 1767225631.0,
+      "url": "https://example.com/post",
+      "year": "1995"
+     },
+     "file": {
+      "album": "Post",
+      "art": "bjork000001",
+      "artist": "Björk",
+      "chapters": null,
+      "collection": "Music/Björk/Post (1995)",
+      "color": "#827f83",
+      "duration": 3,
+      "height": null,
+      "id": "bjork000001",
+      "index": 1,
+      "kind": "audio",
+      "last_played": "<now>",
+      "lyrics": null,
+      "mtime": 1767225630,
+      "name": "Music/Björk/Post (1995)/01 - Army of Me.m4a",
+      "plays": 6,
+      "section": "Music",
+      "size": 195265,
+      "subs": false,
+      "title": "Army of Me",
+      "tv": "<v>",
+      "upload_date": null,
+      "uploader": null,
+      "url": null,
+      "year": "1995"
+     },
+     "next": [
+      {
+       "album": "Post",
+       "art": "bjork000001",
+       "artist": "Björk",
+       "collection": "Music/Björk/Post (1995)",
+       "color": "#827f83",
+       "duration": 3,
+       "height": null,
+       "id": "bjork000002",
+       "index": 2,
+       "kind": "audio",
+       "last_played": null,
+       "lyrics": null,
+       "mtime": 1767225631,
+       "name": "Music/Björk/Post (1995)/02 - Hyper-ballad.m4a",
+       "plays": 0,
+       "section": "Music",
+       "size": 195191,
+       "subs": false,
+       "title": "Hyper-ballad",
+       "tv": "<v>",
+       "upload_date": null,
+       "uploader": null,
+       "url": null,
+       "year": "1995"
+      }
+     ],
+     "note": "## Lesson\n**Tempo:** 111 BPM",
+     "playlist": null,
+     "prev": null
+    },
+    "status": 200,
+    "type": "application/json"
+   },
+   "method": "GET",
+   "url": "/api/watch/Music/Björk/Post (1995)/01 - Army of Me.m4a"
+  },
+  {
+   "answer": {
+    "headers": {},
+    "json": {
+     "name": "Music/AC-DC/Back in Black (1980)/01 - Hells Bells.m4a",
+     "note": "a note to keep"
+    },
+    "status": 200,
+    "type": "application/json"
+   },
+   "method": "POST",
+   "url": "/api/notes/Music/AC-DC/Back in Black (1980)/01 - Hells Bells.m4a"
+  },
+  {
+   "answer": {
+    "headers": {},
+    "json": {
+     "error": "File not found."
+    },
+    "status": 404,
+    "type": "application/json"
+   },
+   "method": "POST",
+   "url": "/api/notes/nope.mp4"
+  },
+  {
+   "answer": {
+    "headers": {},
+    "json": {
+     "error": "Send {text}."
+    },
+    "status": 400,
+    "type": "application/json"
+   },
+   "method": "POST",
+   "url": "/api/notes/Music/Björk/Post (1995)/01 - Army of Me.m4a"
+  },
+  {
+   "answer": {
+    "headers": {},
+    "json": {
+     "name": "Music/Björk/Post (1995)/01 - Army of Me.m4a",
+     "note": null
+    },
+    "status": 200,
+    "type": "application/json"
+   },
+   "method": "POST",
+   "url": "/api/notes/Music/Björk/Post (1995)/01 - Army of Me.m4a"
+  },
+  {
+   "answer": {
+    "headers": {
+     "cache-control": "no-cache"
+    },
+    "json": {
+     "collection": {
+      "art": "bjork000001",
+      "artist": "Björk",
+      "count": 2,
+      "cover_url": null,
+      "covers": [
+       {
+        "name": "Music/Björk/Post (1995)/01 - Army of Me.m4a",
+        "tv": "<v>"
+       },
+       {
+        "name": "Music/Björk/Post (1995)/02 - Hyper-ballad.m4a",
+        "tv": "<v>"
+       }
+      ],
+      "duration": 6.0,
+      "first": "Music/Björk/Post (1995)/01 - Army of Me.m4a",
+      "genres": [],
+      "key": "Music/Björk/Post (1995)",
+      "kind": "album",
+      "section": "Music",
+      "size": 390456,
+      "title": "Post",
+      "updated": 1767225631.0,
+      "url": "https://example.com/post",
+      "year": "1995"
+     },
+     "file": {
+      "album": "Post",
+      "art": "bjork000001",
+      "artist": "Björk",
+      "chapters": null,
+      "collection": "Music/Björk/Post (1995)",
+      "color": "#827f83",
+      "duration": 3,
+      "height": null,
+      "id": "bjork000001",
+      "index": 1,
+      "kind": "audio",
+      "last_played": "<now>",
+      "lyrics": null,
+      "mtime": 1767225630,
+      "name": "Music/Björk/Post (1995)/01 - Army of Me.m4a",
+      "plays": 6,
+      "section": "Music",
+      "size": 195265,
+      "subs": false,
+      "title": "Army of Me",
+      "tv": "<v>",
+      "upload_date": null,
+      "uploader": null,
+      "url": null,
+      "year": "1995"
+     },
+     "next": [
+      {
+       "album": "Post",
+       "art": "bjork000001",
+       "artist": "Björk",
+       "collection": "Music/Björk/Post (1995)",
+       "color": "#827f83",
+       "duration": 3,
+       "height": null,
+       "id": "bjork000002",
+       "index": 2,
+       "kind": "audio",
+       "last_played": null,
+       "lyrics": null,
+       "mtime": 1767225631,
+       "name": "Music/Björk/Post (1995)/02 - Hyper-ballad.m4a",
+       "plays": 0,
+       "section": "Music",
+       "size": 195191,
+       "subs": false,
+       "title": "Hyper-ballad",
+       "tv": "<v>",
+       "upload_date": null,
+       "uploader": null,
+       "url": null,
+       "year": "1995"
+      }
+     ],
+     "note": null,
+     "playlist": null,
+     "prev": null
+    },
+    "status": 200,
+    "type": "application/json"
+   },
+   "method": "GET",
+   "url": "/api/watch/Music/Björk/Post (1995)/01 - Army of Me.m4a"
+  },
+  {
+   "answer": {
+    "headers": {},
+    "json": {
      "found": null
     },
     "status": 200,
@@ -1588,6 +1847,9 @@
    "bjork000001:audio": "Playlists/Post/001 - Army of Me.m4a",
    "bjork000002:audio": "Playlists/Post/002 - Hyper-ballad.m4a",
    "first-song:video": "Videos/Fake/Fake Artist - first-song.mp4"
+  },
+  "notes.json": {
+   "acdc0000001:audio": "a note to keep"
   },
   "playlists.json": {
    "<P0>": {

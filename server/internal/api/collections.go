@@ -10,6 +10,7 @@ import (
 	"tubegrab/internal/files"
 	"tubegrab/internal/images"
 	"tubegrab/internal/lyrics"
+	"tubegrab/internal/notes"
 	"tubegrab/internal/meta"
 	"tubegrab/internal/moves"
 	"tubegrab/internal/playlists"
@@ -244,6 +245,31 @@ func (s *Server) move(w http.ResponseWriter, r *http.Request) {
 func (s *Server) collectionEdit(w http.ResponseWriter, r *http.Request) {
 	code, answer := moves.Edit(s.P, body(r))
 	writeJSON(w, code, answer)
+}
+
+// noteSet: POST /api/notes/<name> {text}: the song's note, shown in the player's
+// Notes tab; empty text removes it.
+func (s *Server) noteSet(w http.ResponseWriter, r *http.Request) {
+	text, ok := body(r)["text"].(string)
+	if !ok {
+		writeError(w, http.StatusBadRequest, "Send {text}.")
+		return
+	}
+	name := r.PathValue("name")
+	stored, found, err := notes.Set(s.P, name, text)
+	if err != nil {
+		serverError(w, err)
+		return
+	}
+	if !found {
+		writeError(w, http.StatusNotFound, "File not found.")
+		return
+	}
+	var note any
+	if stored != "" {
+		note = stored
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"name": name, "note": note})
 }
 
 func (s *Server) lyricsRefresh(w http.ResponseWriter, r *http.Request) {

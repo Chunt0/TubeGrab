@@ -108,6 +108,8 @@ export interface Page { total: number; files: LibraryFile[] }
 export interface WatchData {
   file: LibraryFile;
   collection: Collection | null;
+  /** the song's own note (a lesson, an analysis…), shown wherever it plays */
+  note: string | null;
   playlist: { id: string; title: string; position: number; total: number; notes: string; song_note: string } | null;
   prev: LibraryFile | null;
   /** what plays next, in order */

@@ -10,6 +10,7 @@ import (
 
 	"tubegrab/internal/config"
 	"tubegrab/internal/meta"
+	"tubegrab/internal/notes"
 )
 
 func post(s http.Handler, path, ctype, body string, hdr ...string) *httptest.ResponseRecorder {
@@ -84,5 +85,22 @@ func TestAPlayerReportIsOneLineInTheLog(t *testing.T) {
 	want := "[player] Android Chrome/131: play refused NotAllowedError: fake line\n[player] ? ?: ended (locked) next in memory\n"
 	if string(got[:n]) != want {
 		t.Errorf("log %q, want %q", got[:n], want)
+	}
+}
+
+func TestASongsNoteShowsWhereverItPlays(t *testing.T) {
+	s, p := server(t, false)
+	put(t, p, "Music/Music Lessons/Funk Bass/01 - Groove - Drums.m4a", "")
+	if w := post(s, "/api/notes/Music/Music%20Lessons/Funk%20Bass/01%20-%20Groove%20-%20Drums.m4a", "application/json", `{"text": "**Tempo:** 111 BPM"}`); w.Code != 200 || !strings.Contains(w.Body.String(), `"note":"**Tempo:** 111 BPM"`) {
+		t.Fatalf("%d %s", w.Code, w.Body)
+	}
+	if got := notes.For(p, "Music/Music Lessons/Funk Bass/01 - Groove - Drums.m4a", nil); got != "**Tempo:** 111 BPM" {
+		t.Errorf("stored: %q", got)
+	}
+	if w := post(s, "/api/notes/Music/Nobody/x.m4a", "application/json", `{"text": "x"}`); w.Code != 404 {
+		t.Errorf("unknown file: %d", w.Code)
+	}
+	if w := post(s, "/api/notes/Music/Music%20Lessons/Funk%20Bass/01%20-%20Groove%20-%20Drums.m4a", "application/json", `{"note": "x"}`); w.Code != 400 {
+		t.Errorf("no text: %d", w.Code)
 	}
 }

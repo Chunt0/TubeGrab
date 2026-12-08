@@ -315,7 +315,30 @@ func IndexMoveHeld(p *config.Paths, oldPrefix, newPrefix string) error {
 			idx[k] = newPrefix + v[len(oldPrefix):]
 		}
 	}
-	return WriteJSON(p, p.Index, idx)
+	if err := WriteJSON(p, p.Index, idx); err != nil {
+		return err
+	}
+	return moveNoteRefs(p, oldPrefix, newPrefix)
+}
+
+// moveNoteRefs: notes on files without a video id are keyed by path ("path:<rel>"),
+// so they follow a move here. (Files with an id are keyed by it and need nothing.)
+func moveNoteRefs(p *config.Paths, oldPrefix, newPrefix string) error {
+	notes := map[string]string{}
+	ReadJSON(p.Notes, &notes)
+	changed := false
+	for k, v := range notes {
+		rel, ok := strings.CutPrefix(k, "path:")
+		if ok && (rel == oldPrefix || strings.HasPrefix(rel, oldPrefix+"/")) {
+			delete(notes, k)
+			notes["path:"+newPrefix+rel[len(oldPrefix):]] = v
+			changed = true
+		}
+	}
+	if !changed {
+		return nil
+	}
+	return WriteJSON(p, p.Notes, notes)
 }
 
 // NoteFolder records a collection's title (if it has none) and link (takes the meta lock).

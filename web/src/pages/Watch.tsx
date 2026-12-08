@@ -161,7 +161,11 @@ export function Watch({ name }: { name: string }) {
     }
   };
   useEffect(() => setTab((t) => (t === "notes" ? t : "next")), [name]);   // reading notes through a playlist: stay there
-  const hasNotes = !!(pl?.notes || pl?.song_note);
+  const note = view?.note ?? null;
+  // the song's own note, then the playlist's note on it (unless the same), then the playlist's
+  const noteParts = [note, pl?.song_note && pl.song_note !== note ? pl.song_note : null, pl?.notes || null]
+    .filter((t): t is string => !!t);
+  const hasNotes = noteParts.length > 0;
   useEffect(() => { if (view && !hasNotes) setTab((t) => (t === "notes" ? "next" : t)); }, [view, hasNotes]);
   useEffect(() => { if (error instanceof HttpError && error.status === 404) navigate("/", true); }, [error, navigate]);
   useEffect(() => { document.title = file ? file.title : "Library"; return () => { document.title = "Library"; }; }, [file]);
@@ -280,11 +284,13 @@ export function Watch({ name }: { name: string }) {
             : lyrics.synced ? <TranscriptView segs={lyrics.synced} el={player.media} lyrics />
             : <p className="mt-3 max-h-[70vh] overflow-y-auto whitespace-pre-line text-[14px] leading-relaxed text-fg/80">{lyrics.plain}</p>
           )
-          : tab === "notes" && pl && hasNotes ? (
+          : tab === "notes" && hasNotes ? (
             <div className="mt-3 max-h-[70vh] space-y-5 overflow-y-auto pb-2">
-              {pl.song_note && <Notes text={pl.song_note} />}
-              {pl.song_note && pl.notes && <div className="border-t border-line" />}
-              {pl.notes && <Notes text={pl.notes} className="text-fg/70" />}
+              {noteParts.map((t, i) => (
+                <div key={i} className={cx("space-y-5", i > 0 && "border-t border-line pt-5")}>
+                  <Notes text={t} className={pl?.notes && i === noteParts.length - 1 ? "text-fg/70" : undefined} />
+                </div>
+              ))}
             </div>
           )
           : upNext.length

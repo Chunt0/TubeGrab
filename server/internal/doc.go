@@ -15,6 +15,7 @@
 //	transcripts  captions → timed text
 //	lyrics       synced and plain lyrics, looked up on LRCLIB
 //	playlists    your playlists
+//	notes        notes on songs (the player's Notes tab)
 //	favorites    hearted and disliked artists, albums and songs
 //	albums       recognising fan-upload playlists as albums (MusicBrainz)
 //	genres       album and artist genres (MusicBrainz)
@@ -31,4 +32,4 @@
 package internal
 
 // Layers is the order above, for layers_test.go.
-var Layers = []string{"config", "cookies", "events", "meta", "naming", "files", "tags", "ytdlp", "db", "images", "transcripts", "lyrics", "playlists", "favorites", "albums", "genres", "moves", "maintenance", "download", "index", "jobs", "api", "grab", "testlib"}
+var Layers = []string{"config", "cookies", "events", "meta", "naming", "files", "tags", "ytdlp", "db", "images", "transcripts", "lyrics", "playlists", "notes", "favorites", "albums", "genres", "moves", "maintenance", "download", "index", "jobs", "api", "grab", "testlib"}
