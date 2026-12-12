@@ -1,0 +1,17 @@
+#!/bin/sh
+# Stems for practice tracks: `groove separate song.m4a --keep drums,bass` (groove --help).
+# Runs groove/ in its own uv environment, set up on first use.
+dir=$(cd -P "$(dirname "$(readlink -f "$0")")/.." && pwd)   # (also through a link on your PATH)
+proj="$dir/groove"
+exe="$proj/.venv/bin/groove"
+if [ ! -x "$exe" ] || [ "$proj/uv.lock" -nt "$exe" ]; then
+    uv=$(command -v uv || echo "$HOME/.local/bin/uv")
+    if ! "$uv" sync -q --frozen --project "$proj" >&2; then
+        case " $* " in *" --json "*)
+            printf '{"schema_version": 1, "command": null, "status": "error", "code": "DEPENDENCY_MISSING", "message": "Setting up groove'"'"'s environment failed (uv sync)."}\n' ;;
+        esac
+        exit 4
+    fi
+    touch "$exe"
+fi
+exec "$exe" "$@"

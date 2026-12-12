@@ -2,7 +2,7 @@
 
 Self-hosted YouTube (and SoundCloud) library around yt-dlp. A Go server
 (`server/`) that runs the yt-dlp and ffmpeg programs, and a React 19 / Vite /
-Tailwind v4 / TypeScript UI built with bun. No Python outside `taste/`. Runs in
+Tailwind v4 / TypeScript UI built with bun. No Python outside `taste/` and `groove/`. Runs in
 Docker on a Synology DS223 (aarch64, 2 GB RAM, not upgradable). Public at
 tube.putty-ai.com behind Pangolin, which handles login: don't add app auth.
 
@@ -31,6 +31,11 @@ tube.putty-ai.com behind Pangolin, which handles login: don't add app auth.
 - `taste/`: audio embeddings + taste model, a separate service on agent-sandbox
   (GPU), not in the image. tg's `mix`, `similar`, `discover`… talk to it. See `taste/README.md`;
   its tests: `cd taste && .venv/bin/python -m pytest`.
+- `groove/`: stem separation for practice tracks (`bin/groove separate song.m4a --remove bass`),
+  a Python CLI on agent-sandbox's GPU (BS-RoFormer-SW via audio-separator), not in the image.
+  `bin/groove` runs it in its own uv environment; it is linked as `~/.local/bin/groove`. The
+  contract (JSON results, exit codes, cache) is `groove/SPEC.md`; its tests:
+  `cd groove && .venv/bin/python -m pytest` (the GPU ones skip without CUDA).
 - `web/public/sw.js`: service worker. Page loads are network-first, so a new build shows on the next load.
 - Library on disk: `Music/<Artist>/<Album (Year)>/NN - Track.m4a`,
   `Music/<Artist>/Singles/`, `Videos/<Channel>/`, `Playlists/<Playlist>/NNN - …`,
@@ -45,6 +50,7 @@ cd server && go vet ./... && go test ./...   # everything, the parity check incl
 cd server && go test ./parity -update        # rewrite the goldens after a deliberate change
 cd web && bun run typecheck
 bin/grab links.txt                # queue downloads (tubegrab grab)
+bin/groove separate song.m4a --keep drums,bass   # a practice track (groove --help)
 ```
 
 `TUBEGRAB_DOWNLOADS=<dir>` points the server at another library; use a copy, never the NAS share.
