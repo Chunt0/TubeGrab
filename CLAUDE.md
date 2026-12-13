@@ -31,8 +31,9 @@ tube.putty-ai.com behind Pangolin, which handles login: don't add app auth.
 - `taste/`: audio embeddings + taste model, a separate service on agent-sandbox
   (GPU), not in the image. tg's `mix`, `similar`, `discover`… talk to it. See `taste/README.md`;
   its tests: `cd taste && .venv/bin/python -m pytest`.
-- `groove/`: stem separation for practice tracks (`bin/groove separate song.m4a --remove bass`),
-  a Python CLI on agent-sandbox's GPU (BS-RoFormer-SW via audio-separator), not in the image.
+- `groove/`: practice tracks and song analysis (`bin/groove separate song.m4a --remove bass`;
+  `bin/groove analyze song.m4a` for tempo, key and mode, chords, the bass line, a chart and MIDI),
+  a Python CLI on agent-sandbox's GPU (BS-RoFormer-SW, ChordFormer, Beat This!, Basic Pitch), not in the image.
   `bin/groove` runs it in its own uv environment; it is linked as `~/.local/bin/groove`. The
   contract (JSON results, exit codes, cache) is `groove/SPEC.md`; its tests:
   `cd groove && .venv/bin/python -m pytest` (the GPU ones skip without CUDA).
@@ -51,6 +52,7 @@ cd server && go test ./parity -update        # rewrite the goldens after a delib
 cd web && bun run typecheck
 bin/grab links.txt                # queue downloads (tubegrab grab)
 bin/groove separate song.m4a --keep drums,bass   # a practice track (groove --help)
+bin/groove analyze song.m4a                      # chart, chords (LAB), bass MIDI, JSON
 ```
 
 `TUBEGRAB_DOWNLOADS=<dir>` points the server at another library; use a copy, never the NAS share.

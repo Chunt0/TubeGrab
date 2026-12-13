@@ -137,15 +137,16 @@ def make_plan(args) -> Plan:
     return Plan(inp, stems, args.split, outputs, enc, args.overwrite, not args.no_cache, sep.Settings(device=args.device))
 
 
-def get_stems(plan: Plan, decoded: np.ndarray) -> tuple[dict[str, np.ndarray], bool]:
-    """The six stems and whether they came from the cache."""
-    model = models.get(plan.settings.model)
+def cached_stems(inp: Path, decoded: np.ndarray, settings: sep.Settings, use_cache: bool,
+                 input_sha256: str | None = None) -> tuple[dict[str, np.ndarray], bool]:
+    """The six stems of a song and whether they came from the cache (shared with analysis)."""
+    model = models.get(settings.model)
     key = cache.separation_key(
-        models.sha256_file(plan.input), model.sha256,
-        {**sep.backend_versions(), "ffmpeg": audio.ffmpeg_version()}, plan.settings.as_dict(),
+        input_sha256 or models.sha256_file(inp), model.sha256,
+        {**sep.backend_versions(), "ffmpeg": audio.ffmpeg_version()}, settings.as_dict(),
     )
-    if not plan.use_cache:
-        return sep.load(plan.settings).separate(decoded), False
+    if not use_cache:
+        return sep.load(settings).separate(decoded), False
     store = cache.StemCache()
     hit = store.load(key)
     if hit is not None:
@@ -154,14 +155,19 @@ def get_stems(plan: Plan, decoded: np.ndarray) -> tuple[dict[str, np.ndarray], b
         hit = store.load(key)  # another run may have finished it meanwhile
         if hit is not None:
             return hit, True
-        stems = sep.load(plan.settings).separate(decoded)
+        stems = sep.load(settings).separate(decoded)
         try:
-            store.store(key, stems, plan.settings.as_dict())
+            store.store(key, stems, settings.as_dict())
         except OSError as e:
             import sys
 
             print(f"groove: couldn't cache the stems: {e}", file=sys.stderr)
     return stems, False
+
+
+def get_stems(plan: Plan, decoded: np.ndarray) -> tuple[dict[str, np.ndarray], bool]:
+    """The six stems and whether they came from the cache."""
+    return cached_stems(plan.input, decoded, plan.settings, plan.use_cache)
 
 
 def render(plan: Plan, stems: dict[str, np.ndarray]) -> float:

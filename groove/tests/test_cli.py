@@ -40,9 +40,9 @@ def test_help_and_version_are_plain():
     assert "examples:" in help_text
 
 
-def test_analysis_commands_are_not_offered_yet(capsys, song):
-    code, r = run(capsys, "analyze", song)
-    assert (code, r["code"]) == (2, "INVALID_ARGUMENTS")
+def test_analysis_commands_refuse_separation_options(capsys, song):
+    code, r = run(capsys, "analyze", song, "--keep", "drums")
+    assert (code, r["code"], r["command"]) == (2, "INVALID_ARGUMENTS", "analyze")
 
 
 # --- stem selection --------------------------------------------------------------

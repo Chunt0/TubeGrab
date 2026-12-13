@@ -9,13 +9,10 @@ Checked against `audio-separator` 0.49.1, the BS-RoFormer-SW checkpoint and FFmp
 agent-sandbox (RTX A6000, 46 GB). Where the original text was ambiguous or wrong, the decision
 below is binding and the sections that follow have been amended to match.
 
-1. **Section 11 is incomplete.** The original text stops after the second row of its backend
-   table. The analysis subcommands (`analyze`, `chords`, `tempo`, `key`, `transcribe`) have no
-   defined options, result fields, backends for rhythm, key and bass transcription, report formats
-   (LAB, Markdown, MIDI), ChordFormer source, checkpoints or licence, or the separate backend
-   environments that Section 2 refers to. **v1 ships `separate`, `models` and `cache`.** The analysis
-   subcommands are not registered until Section 11 is finished; a stub that accepts options would
-   break "do not accept options that do not apply".
+1. **Section 11 was incomplete.** The original text stopped after the second row of its backend
+   table. v1 shipped `separate`, `models` and `cache` only. Section 11 was completed on 2026-12-13
+   (backends, options, result fields, reports, models and environments) and the analysis
+   subcommands are now implemented to it; its decisions are marked **Decided** there.
 2. **The backend changes stem gain.** `normalization_threshold` cannot exceed 1.0, and the library
    scales the input mix, and then *each stem independently*, whenever a peak exceeds it. AAC decodes
    routinely peak above 1.0 (a test track peaked at 1.23). Resolution (Section 5.4): groove attenuates
@@ -107,13 +104,13 @@ cannot be reliably isolated individually. Some bleed and artifacts are expected.
 groove --help
 groove --version
 groove separate INPUT [OPTIONS]
-groove analyze INPUT [OPTIONS]                  # pending Section 11
-groove chords INPUT [OPTIONS]                   # pending Section 11
-groove tempo INPUT [OPTIONS]                    # pending Section 11
-groove key INPUT [OPTIONS]                      # pending Section 11
-groove transcribe INPUT --instrument bass [OPTIONS]   # pending Section 11
+groove analyze INPUT [OPTIONS]
+groove chords INPUT [OPTIONS]
+groove tempo INPUT [OPTIONS]
+groove key INPUT [OPTIONS]
+groove transcribe INPUT --instrument bass [OPTIONS]
 groove models list [--json]
-groove models download [--model ID] [--json]
+groove models download [--model ID] [--json]       # bs-roformer-sw, chordformer, beat-this, basic-pitch
 groove cache info [--json]
 groove cache clear --scope {stems,analysis,all} --yes [--json]
 ```
@@ -324,7 +321,9 @@ groove/
       separate.py
       models.py
       cache.py
-    analysis/       # pending Section 11
+    analysis/       # Section 11: pipeline (stages + cache), chordformer, rhythm, bass, key,
+                    #   theory, reports (LAB, Markdown, MIDI), vendor/ (MIT chord decoder)
+    commands/analysis.py
     models.py       # pinned model registry and local model acquisition
     output.py       # result envelope and atomic file publishing
     config.py       # shared configuration and defaults
@@ -332,7 +331,9 @@ groove/
     test_cli.py
     test_audio.py
     test_cache.py
+    test_analysis.py      # stages, reports and commands with the models faked
     test_integration.py   # GPU; skipped without CUDA
+    test_analysis_integration.py  # GPU: the real analysis models on a synthetic song
 ```
 
 ## 9. Acceptance criteria
@@ -365,21 +366,150 @@ groove/
 - MVSep six-stem announcement and benchmark: https://www.mvsep.com/news/64
 - Multisong leaderboard: https://mvsep.com/quality_checker/multisong_leaderboard
 
-## 11. Musical analysis — INCOMPLETE
+## 11. Musical analysis
 
 `groove analyze` analyzes a recording to produce a timestamped chord progression and a synchronized
 practice chart, with rhythmic and bass-note information. It must work without web search, cloud
 inference, an LLM or a paid API. The calling agent can use the structured output to explain harmony,
 suggest exercises, or run `groove separate` for a backing track from the same recording.
 
-| Task | Default backend |
-|---|---|
-| Instrument separation | The BS-RoFormer-SW pipeline and shared stem cache |
-| Chord recognition | ChordFormer, five-checkpoint ensemble with HMM decoding |
-| Beat, downbeat and tempo | *not specified* |
-| Key | *not specified* |
-| Bass transcription | *not specified* |
+Text marked **Decided** completes the original, which stopped after the second row of the table.
 
-**Still needed before implementation:** the remaining backends; the ChordFormer source, checkpoints
-and licence; options and JSON fields for each analysis subcommand; the LAB, Markdown and MIDI
-report formats; and which backends need their own pinned environment.
+### 11.1 Backends
+
+| Task | Backend | Input |
+|---|---|---|
+| Instrument separation | The BS-RoFormer-SW pipeline and shared stem cache | the song |
+| Chord recognition | ChordFormer, five-checkpoint ensemble with HMM decoding | the full mix |
+| Beat, downbeat and tempo | **Decided:** Beat This! `final0` (CPJKU, ISMIR 2024), no DBN | the full mix |
+| Key | **Decided:** a scale fit and the bass's centre (11.5); no model | stems, bass notes, bars |
+| Bass transcription | **Decided:** Basic Pitch ICASSP 2022 (Spotify), ONNX, reduced to one line | the bass stem |
+
+**Decided, ChordFormer:** source `github.com/mwaseemrandhawa/ChordFormer` (the paper's first author's
+account; IEEE TASLP 2026, doi 10.1109/TASLPRO.2025.3646468). The five fold checkpoints
+`chordformer_head16(1.0,1.0)_s0…s4.best.sdict` were removed from the repository's tip on 2026-09-18;
+groove fetches them from commit `3da11c078c802b3f5a2ff0f6f8ec184a41537844` and checks each SHA-256
+(in `models.py`). **The repository states no licence**: the weights are for local use and are never
+redistributed. The network is rebuilt in `analysis/chordformer.py` so the checkpoints load with
+`strict=True`; the HMM decoder and chord structure code are MIT-licensed code from Music X Lab's
+ISMIR 2019 repository, which ChordFormer builds on, kept in `analysis/vendor/` with its licence.
+Features match the original exactly (mono 22.05 kHz with librosa's `kaiser_best` resampler, hybrid
+CQT from F#0, 36 bins per octave, 288 bins, hop 512, dB to the maximum, bins 18–269). Checked
+against the authors' code (librosa 0.9.2, PyTorch 2.2.2, CPU) on a 4-minute song: identical chord
+labels on every frame.
+
+**Decided, Beat This!:** MIT code from PyPI (`beat-this==1.1.0`); checkpoint `final0.ckpt` from the
+authors' server, SHA-256 pinned. Beat times come on its 20 ms frame grid, so consecutive intervals
+wobble by a frame. On six funk recordings the downbeats alternated between 2- and 4-beat bars on
+one (Hair, reported as 2/4): the meter is the most common bar length and odd bars are listed in
+`irregular_bars`.
+
+**Decided, Basic Pitch:** `basic-pitch==0.4.0` (Apache-2.0) with its bundled ONNX model, run by
+onnxruntime on the CPU in every `--device` mode (the model is small; its other backend, TensorFlow,
+needs NumPy 1 and is excluded with a uv override). Settings: onset 0.5, frame 0.3, notes ≥ 50 ms,
+28–500 Hz. Reduced to a bass line: detections quieter than 0.6 × the 20th percentile of amplitudes
+are dropped, of notes starting within 30 ms the lowest strong one is kept (overtones go), and a note
+ends where the next begins.
+
+**Decided, environments:** one environment. The analysis packages install beside `audio-separator`
+with NumPy 2 and PyTorch 2.15 (`beat-this`, `basic-pitch` without TensorFlow, `mido`,
+`setuptools<81` for `resampy`'s `pkg_resources`); no separately pinned backend environment is
+needed. If a future backend conflicts, it gets its own uv project run as a subprocess.
+
+### 11.2 Commands
+
+**Decided.** Every analysis command takes `INPUT`, `--device {cuda,cpu}` (default cuda, never
+falls back), `--no-cache` and `--json`; those that write files take `--overwrite`. Destinations are
+checked before any work, as for `separate`, and are never the input.
+
+```
+groove analyze INPUT [--output-dir DIR] [--reports json,lab,md,mid] [--vocabulary V] [--overwrite]
+groove chords INPUT [-o OUT.lab | --output-dir DIR] [--vocabulary V] [--overwrite]
+groove tempo INPUT
+groove key INPUT
+groove transcribe INPUT --instrument bass [-o OUT.mid | --output-dir DIR] [--overwrite]
+```
+
+| Command | Stages run | Files (next to the input by default) |
+|---|---|---|
+| `analyze` | beats, chords, separation, bass, key | `song.analysis.json`, `song.chords.lab`, `song.chart.md`, `song.bass.mid` (`--reports` picks) |
+| `chords` | chords | `song.chords.lab` |
+| `tempo` | beats | none |
+| `key` | separation, bass, beats, chroma | none |
+| `transcribe` | separation, bass, beats (for the tempo map and positions) | `song.bass.mid` |
+
+`--vocabulary` chooses the chords the HMM may decode: `submission` (default: triads, sus, 7ths,
+9ths, 11ths, 13ths and inversions), `ismir2017` (triads, 6ths, 7ths, sus), `extended`, `full`
+(the ChordFormer chord lists). `--instrument` accepts only `bass` in v1. `-o` must have the
+command's extension (`UNSUPPORTED_OUTPUT_FORMAT`, exit 2) and excludes `--output-dir`.
+
+### 11.3 Results
+
+**Decided.** The envelope of Section 7, with these fields (times in seconds, notes as MIDI numbers
+with names such as `E1`, the bass's open E):
+
+- **tempo:** `bpm`, `bpm_start`, `bpm_end` (first and last quarter), `tempo_stable`, `beats_per_bar`,
+  `time_signature`, `first_downbeat`, `pickup_beats`, `beat_count`, `bar_count`, `irregular_bars`,
+  `beats` (`time`, `position` in the bar, null before the first downbeat), `bars` (`number`,
+  `start`, `end`, `beats`).
+- **key:** `name` ("E Dorian", "C major"), `key` (the major/minor family: "E minor"), `tonic`, `mode`
+  (`ionian` … `locrian`), `quality`, `scale` (from the tonic), `parent_major`, `or` (an almost
+  equally strong centre, else null), `alternatives`, `scale_fit`, `runner_up_scale`,
+  `centre_basis`, `centre_share`, `bass_notes`.
+- **chords:** `vocabulary`, `chords` (`start`, `end`, `label` in Harte syntax, the LAB's labels),
+  `summary` (symbol and share of time), `outputs`.
+- **transcribe:** `instrument`, `note_count`, `range`, `tempo`, `notes` (`start`, `end`, `pitch`,
+  `name`, `velocity`, and where it falls: `bar`, `beat`, `sixteenth`, `offset` in sixteenths),
+  `outputs`.
+- **analyze:** a summary (`tempo`, `key`, `chords`, `progression`, `bass`) and `outputs`;
+  everything else is in `song.analysis.json` (all of the above plus `chord_bars` and the bass
+  rhythm).
+
+Each result has `cache_hit` (or, for `analyze`, `cache_hits` per stage) and `device`. Inference
+failures are `INFERENCE_FAILED` or `GPU_OUT_OF_MEMORY` (exit 5); missing CUDA is
+`CUDA_UNAVAILABLE` (exit 4).
+
+### 11.4 Reports
+
+**Decided.**
+
+- **LAB:** the MIREX chord format: `start<TAB>end<TAB>label` per line, seconds with four decimals,
+  Harte labels (`Eb:min7`, `N` for no chord). The decoder, like the original, starts on `N`.
+- **Markdown chart (`song.chart.md`):** title (the file name), tempo (with drift), meter, key and
+  length; the chord chart, four bars per line, each line led by the bar number and time, one symbol
+  per bar or one per beat with `.` continuing; the commonest 2- and 4-bar cycles; chords by share
+  of time; the bass: notes by share, range, notes per bar, a table of how often each sixteenth is
+  played, and the commonest bars. Symbols are spelled for the key (flats for flat keys).
+- **MIDI (`song.bass.mid`):** format 1, 480 ticks per quarter. A tempo track where every detected
+  beat is a quarter note from the first downbeat on, so a DAW's bars match the song's when the
+  file and the audio both start at zero; time before the first downbeat becomes the beats that fit
+  at the opening tempo (a pickup measure in its own time signature), or none. Track "Bass"
+  (channel 1, program 34 finger bass) holds the line, velocity from the note's amplitude. `analyze`
+  adds track "Chords" (channel 2, piano): each chord voiced around C3 with its bass note below,
+  and its symbol as a marker.
+
+### 11.5 Key and mode
+
+**Decided.** A key profile misreads modal vamps, common in funk, soul and jazz (Em7–A7 is E
+Dorian, not "E minor" or "D major"). The estimate:
+
+1. **Scale:** for each of the 12 major scales, the share of the stems' chroma (all but drums) inside
+   it and the share of transcribed bass notes inside it, weighted equally; the best is the parent.
+2. **Centre:** among the parent's notes, the one the bass plays most on the One (a note starting
+   within a 32nd of a downbeat); without bars or such notes, the most played bass note.
+3. **Mode:** the centre's degree in the parent. `or` names a second centre when it is at least
+   80% as common on the One: a two-chord vamp can be heard from either chord.
+
+### 11.6 Cache
+
+**Decided.** Each stage's result is a JSON file in `analysis/` under the cache, keyed by SHA-256 over
+the input's SHA-256, the stage, the device, the FFmpeg version, the model hashes, the relevant
+package versions and every setting (for the bass and chroma, also the separation's key inputs).
+`--no-cache` neither reads nor writes them, nor the stems. `groove cache clear --scope analysis`
+removes them.
+
+### 11.7 Not in v1
+
+Transcription of other instruments, chord recognition from a separated stem, section detection,
+and beat-synchronous chord decoding (the original decoder supports it; ChordFormer's published
+inference doesn't use it).
