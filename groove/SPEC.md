@@ -382,7 +382,7 @@ Text marked **Decided** completes the original, which stopped after the second r
 | Instrument separation | The BS-RoFormer-SW pipeline and shared stem cache | the song |
 | Chord recognition | ChordFormer, five-checkpoint ensemble with HMM decoding | the full mix |
 | Beat, downbeat and tempo | **Decided:** Beat This! `final0` (CPJKU, ISMIR 2024), no DBN | the full mix |
-| Key | **Decided:** a scale fit and the bass's centre (11.5); no model | stems, bass notes, bars |
+| Key | **Decided:** a scale fit and a centre (11.5); no model of its own | stems, bass notes, bars, chords |
 | Bass transcription | **Decided:** Basic Pitch ICASSP 2022 (Spotify), ONNX, reduced to one line | the bass stem |
 
 **Decided, ChordFormer:** source `github.com/mwaseemrandhawa/ChordFormer` (the paper's first author's
@@ -402,7 +402,13 @@ labels on every frame.
 authors' server, SHA-256 pinned. Beat times come on its 20 ms frame grid, so consecutive intervals
 wobble by a frame. On six funk recordings the downbeats alternated between 2- and 4-beat bars on
 one (Hair, reported as 2/4): the meter is the most common bar length and odd bars are listed in
-`irregular_bars`.
+`irregular_bars`. **Clean-up (added 2026-12-13):** the tracker sometimes follows a busy hi-hat
+at twice the tempo for a section (Khruangbin's August 10, 1:40–2:58) and scatters downbeats
+there. groove takes the song's beat length as the duration-weighted median interval, drops
+beats closer than 0.7 of it to the last kept one (continuing the grid before them), and then
+places downbeats every `beats_per_bar` beats, changing phase only where three detected
+downbeats in a row agree on a new one. The raw tracker output is what's cached; the clean-up
+runs on every read. `beats_dropped` and `downbeats_moved` report what it changed.
 
 **Decided, Basic Pitch:** `basic-pitch==0.4.0` (Apache-2.0) with its bundled ONNX model, run by
 onnxruntime on the CPU in every `--device` mode (the model is small; its other backend, TensorFlow,
@@ -435,7 +441,7 @@ groove transcribe INPUT --instrument bass [-o OUT.mid | --output-dir DIR] [--ove
 | `analyze` | beats, chords, separation, bass, key | `song.analysis.json`, `song.chords.lab`, `song.chart.md`, `song.bass.mid` (`--reports` picks) |
 | `chords` | chords | `song.chords.lab` |
 | `tempo` | beats | none |
-| `key` | separation, bass, beats, chroma | none |
+| `key` | separation, bass, beats, chroma, chords | none |
 | `transcribe` | separation, bass, beats (for the tempo map and positions) | `song.bass.mid` |
 
 `--vocabulary` chooses the chords the HMM may decode: `submission` (default: triads, sus, 7ths,
@@ -493,12 +499,16 @@ failures are `INFERENCE_FAILED` or `GPU_OUT_OF_MEMORY` (exit 5); missing CUDA is
 **Decided.** A key profile misreads modal vamps, common in funk, soul and jazz (Em7–A7 is E
 Dorian, not "E minor" or "D major"). The estimate:
 
-1. **Scale:** for each of the 12 major scales, the share of the stems' chroma (all but drums) inside
-   it and the share of transcribed bass notes inside it, weighted equally; the best is the parent.
-2. **Centre:** among the parent's notes, the one the bass plays most on the One (a note starting
-   within a 32nd of a downbeat); without bars or such notes, the most played bass note.
-3. **Mode:** the centre's degree in the parent. `or` names a second centre when it is at least
-   80% as common on the One: a two-chord vamp can be heard from either chord.
+1. **Scale:** for each of the 12 major scales, the share inside it of the stems' chroma (all but
+   drums), of the transcribed bass notes, and of the recognized chords' notes (weighted by
+   time), averaged; the best is the parent. The chords were added after August 10: its
+   pentatonic bass and faint 7th degree left A major and D major tied (0.835 against 0.833),
+   while its Em7 and G/A put it in D major.
+2. **Centre:** among the parent's notes, the average of the bass's share on the One (a note
+   starting within a 32nd of a downbeat; without bars, all its notes) and the share of time of
+   chords rooted on it.
+3. **Mode:** the centre's degree in the parent. `or` names a second centre scoring at least 80%
+   as high: a two-chord vamp can be heard from either chord.
 
 ### 11.6 Cache
 

@@ -4,12 +4,14 @@ centres on.
 Funk, soul and jazz often vamp on one or two chords in a mode (E Dorian, G Mixolydian),
 where a major/minor key profile misreads the centre. So the estimate has two parts:
 
-- **Scale:** the major scale (seven notes) holding the most of the music: half from the
-  chroma of every stem but the drums, half from the transcribed bass notes.
-- **Centre:** the note the bass plays most on the first beat of the bar (the One), among
-  that scale's notes; without bars, the bass's most played note. When another note is
-  almost as common there (80% as often or more), it's given as "or": a two-chord vamp
-  can be heard from either chord.
+- **Scale:** the major scale (seven notes) holding the most of the music, averaging three
+  measures: the chroma of every stem but the drums, the transcribed bass notes, and the
+  notes of the recognized chords (by time). The chords often decide it: a pentatonic bass
+  line and a quiet 7th degree leave two scales almost tied.
+- **Centre:** among that scale's notes, the average of how often the bass plays it on the
+  first beat of the bar (the One) and how long chords rooted on it last; without bars, the
+  bass's most played note. When another note scores 80% as high or more, it's given as
+  "or": a two-chord vamp can be heard from either chord.
 
 The mode follows from where the centre sits in the scale (E in D major: Dorian)."""
 
@@ -19,7 +21,7 @@ from collections import Counter
 
 import numpy as np
 
-from .theory import MAJOR_STEPS, MINOR_MODES, MODE_NAMES, MODES, scale, spelled
+from .theory import Chord, MAJOR_STEPS, MINOR_MODES, MODE_NAMES, MODES, scale, spelled
 
 CHROMA_SR = 22050
 
@@ -49,30 +51,59 @@ def on_the_one(notes, bars) -> Counter:
     return c
 
 
-def estimate(chroma_vec, notes, bars) -> dict:
+def chord_profile(chords) -> tuple[np.ndarray, Counter]:
+    """Seconds of each pitch class in the recognized chords' notes, and seconds of each
+    chord root."""
+    tones = np.zeros(12)
+    roots: Counter = Counter()
+    for start, end, label in chords or []:
+        c = Chord(label)
+        if not c.is_chord:
+            continue
+        for k in c.pitch_classes():
+            tones[k] += end - start
+        roots[c.root] += end - start
+    return tones, roots
+
+
+def _share(vec, template) -> float | None:
+    total = float(np.sum(vec))
+    return float((template * vec).sum() / total) if total > 0 else None
+
+
+def estimate(chroma_vec, notes, bars, chords=None) -> dict:
     template = np.zeros(12)
     template[list(MAJOR_STEPS)] = 1
     chroma_vec = np.asarray(chroma_vec, dtype=float)
     counts = Counter(p % 12 for _, _, p, _ in notes)
     bass_pc = np.array([counts[k] for k in range(12)], dtype=float)
+    tones, roots = chord_profile(chords)
     fits = []
     for k in range(12):
         t = np.roll(template, k)
-        f_chroma = float((t * chroma_vec).sum() / chroma_vec.sum()) if chroma_vec.sum() > 0 else 0.0
-        f_bass = float((t * bass_pc).sum() / bass_pc.sum()) if bass_pc.sum() > 0 else f_chroma
-        fits.append(0.5 * f_chroma + 0.5 * f_bass)
+        parts = [x for x in (_share(chroma_vec, t), _share(bass_pc, t), _share(tones, t)) if x is not None]
+        fits.append(sum(parts) / len(parts) if parts else 0.0)
     order = np.argsort(fits)[::-1]
     parent = int(order[0])
     names = spelled(parent)
     notes_in = scale(parent)
 
     one = on_the_one(notes, bars)
-    basis = one if sum(one[k] for k in notes_in) else counts
-    ranked = sorted(notes_in, key=lambda k: -basis[k])
-    total = sum(basis[k] for k in notes_in) or 1
+    bass_basis = one if sum(one[k] for k in notes_in) else counts
+    bass_total = sum(bass_basis[k] for k in notes_in)
+    root_total = sum(roots[k] for k in notes_in)
+    weight = {}
+    for k in notes_in:
+        parts = []
+        if bass_total:
+            parts.append(bass_basis[k] / bass_total)
+        if root_total:
+            parts.append(roots[k] / root_total)
+        weight[k] = sum(parts) / len(parts) if parts else float(chroma_vec[k])
+    ranked = sorted(notes_in, key=lambda k: -weight[k])
     centre = ranked[0]
-    if not basis[centre]:  # no bass at all: the strongest chroma note of the scale
-        centre = max(notes_in, key=lambda k: chroma_vec[k])
+    basis_name = " and ".join(x for x, on in (("bass on the one" if bass_basis is one else "bass notes", bass_total),
+                                               ("chord roots", root_total)) if on) or "chroma"
 
     def describe(c):
         mode = MODES[(c - parent) % 12]
@@ -82,10 +113,10 @@ def estimate(chroma_vec, notes, bars) -> dict:
     best = describe(centre)
     alternatives = []
     for c in ranked[1:3]:
-        if basis[c]:
-            alternatives.append({**describe(c), "share": round(basis[c] / total, 2)})
+        if weight[c]:
+            alternatives.append({**describe(c), "share": round(weight[c], 2)})
     second = int(order[1])
-    share = basis[centre] / total if basis[centre] else 0
+    share = weight[centre]
     close = [a["name"] for a in alternatives if share and a["share"] >= 0.8 * share]
     return {
         **best,
@@ -96,8 +127,8 @@ def estimate(chroma_vec, notes, bars) -> dict:
         "scale_fit": round(fits[parent], 3),
         "runner_up_scale": f"{spelled(second)[second]} major",
         "runner_up_fit": round(fits[second], 3),
-        "centre_basis": "bass on the one" if basis is one else "bass notes",
-        "centre_share": round(basis[centre] / total, 2) if basis[centre] else None,
+        "centre_basis": basis_name,
+        "centre_share": round(share, 2) if share else None,
         "alternatives": alternatives,
         "bass_notes": [{"note": names[k], "share": round(v / max(1, sum(counts.values())), 3)} for k, v in counts.most_common(8)],
     }

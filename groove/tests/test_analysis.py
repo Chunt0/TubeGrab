@@ -395,3 +395,52 @@ def test_analysis_download_rejects_a_wrong_file(monkeypatch, tmp_path):
 def test_stage_keys_change_with_settings(song, fake_models):
     s = pipeline.Song(song, "cuda", True)
     assert s._key("chords:submission", {"vocabulary": "submission"}) != s._key("chords:full", {"vocabulary": "full"})
+
+
+# ---------------------------------------------------------------- tracker clean-up
+
+
+def test_a_stretch_tracked_at_double_tempo_is_thinned():
+    slow = [round(0.5 + i * 0.72, 4) for i in range(40)]  # 83 BPM
+    fast = [round(slow[-1] + 0.36 * (i + 1), 4) for i in range(40)]  # the same tempo, read as 8ths
+    after = [round(fast[-1] + 0.72 * (i + 1), 4) for i in range(40)]
+    beats = slow + fast + after
+    kept, dropped = rhythm.single_level(beats)
+    assert dropped == 20 and kept == slow + fast[1::2] + after
+    r = rhythm.describe(beats, beats[::4])
+    assert r["bpm"] == pytest.approx(83.3, abs=0.1) and r["beats_dropped"] == 20
+
+
+def test_scattered_wrong_downbeats_dont_break_the_bars():
+    times, downs = grid(pickup=0, beats=65)
+    noisy = sorted(set(downs) - {downs[5]} | {times[22], times[23]})  # one missed, two misplaced
+    r = rhythm.describe(times, noisy)
+    assert r["irregular_bars"] == [] and [b["start"] for b in r["bars"]] == downs
+
+
+def test_a_confirmed_phase_change_is_followed():
+    times, _ = grid(pickup=0, beats=42)
+    downs = [times[i] for i in (0, 4, 8, 12, 14, 18, 22, 26, 30, 34, 38)]  # a real 2-beat bar at 12
+    r = rhythm.describe(times, downs)
+    assert r["irregular_bars"] == [4] and r["bars"][3]["beats"] == 2
+
+
+def test_chords_decide_between_two_scales_the_audio_leaves_tied():
+    chroma = np.zeros(12)
+    chroma[[11, 1, 2, 4, 6, 9]] = 1.0  # B C# D E F# A: in both D major and A major
+    chroma[[7, 8]] = 0.3  # G and G# equally faint
+    r = rhythm.describe(*grid(pickup=0))
+    notes = [(b["start"], b["start"] + 0.3, 35, 0.8) for b in r["bars"]]  # B on the One
+    chords = [[0.0, 4.0, "B:min"], [4.0, 6.0, "E:min7"], [6.0, 8.0, "G:maj/2"], [8.0, 16.0, "B:min"]]
+    k = key.estimate(chroma, notes, r["bars"], chords)
+    assert (k["name"], k["parent_major"]) == ("B minor", "D major")
+
+
+def test_chord_time_and_the_bass_share_the_centre():
+    chroma = np.zeros(12)
+    chroma[[2, 4, 6, 7, 9, 11, 1]] = 1.0
+    r = rhythm.describe(*grid(pickup=0, beats=41))
+    notes = [(b["start"], b["start"] + 0.3, 30 if i % 5 else 35, 0.8) for i, b in enumerate(r["bars"])]  # F# mostly
+    chords = [[b["start"], b["end"], "B:min"] for b in r["bars"]]
+    k = key.estimate(chroma, notes, r["bars"], chords)
+    assert k["tonic"] == "B" and k["or"] is None and k["centre_basis"] == "bass on the one and chord roots"

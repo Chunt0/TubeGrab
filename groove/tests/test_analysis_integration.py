@@ -150,8 +150,8 @@ def test_key_and_the_full_analysis(src, tmp_path):
     code, r = groove("analyze", src, "--output-dir", out)
     assert code == 0, r
     assert r["key"]["name"] == "C major" and r["tempo"]["bpm"] == pytest.approx(BPM, rel=0.02)
-    # the key run above left beats, bass and chroma in this test's cache; chords are new
-    assert r["cache_hits"] == {"beats": True, "chords:submission": False, "bass": True, "chroma": True}
+    # the key run above (which uses the chords too) left every stage in this test's cache
+    assert r["cache_hits"] == {"beats": True, "chords:submission": True, "bass": True, "chroma": True}
     assert sorted(p.name for p in out.iterdir()) == ["song.analysis.json", "song.bass.mid", "song.chart.md",
                                                           "song.chords.lab"]
     chart = (out / "song.chart.md").read_text()

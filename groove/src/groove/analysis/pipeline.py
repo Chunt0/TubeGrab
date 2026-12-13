@@ -197,11 +197,11 @@ class Song:
                     **_versions("basic-pitch", "onnxruntime-gpu", "librosa", "resampy")}
         return self._cached("bass", settings, compute)
 
-    def key(self) -> dict:
+    def key(self, vocabulary: str = "submission") -> dict:
         from . import key
 
         def compute_chroma():
             return [round(float(x), 6) for x in self._run("Key estimation", lambda: key.chroma(self.stems(), config.SAMPLE_RATE))]
 
         chroma = self._cached("chroma", {**self._separation_id(), **_versions("librosa")}, compute_chroma)
-        return key.estimate(chroma, self.bass(), self.rhythm()["bars"])
+        return key.estimate(chroma, self.bass(), self.rhythm()["bars"], self.chords(vocabulary))

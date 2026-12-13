@@ -94,7 +94,8 @@ def _chord_rows(segments) -> list[dict]:
 
 def _rhythm_summary(r: dict) -> dict:
     return {k: r.get(k) for k in ("bpm", "bpm_start", "bpm_end", "tempo_stable", "beats_per_bar", "time_signature",
-                                  "first_downbeat", "pickup_beats", "beat_count", "bar_count", "irregular_bars")}
+                                  "first_downbeat", "pickup_beats", "beat_count", "beats_dropped", "downbeats_moved",
+                                  "bar_count", "irregular_bars")}
 
 
 def _bass_range(notes, names):
@@ -171,7 +172,7 @@ def analyze(args) -> tuple[dict, list[str]]:
     r = song.rhythm()
     segs = song.chords(args.vocabulary)
     notes = song.bass()
-    k = song.key()
+    k = song.key(args.vocabulary)
     names = spelled(_parent(k))
     rows = reports.chord_bars(segs, r)
     bass = reports.bass_rhythm(notes, r["bars"], r["beats_per_bar"], names)

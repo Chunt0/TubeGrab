@@ -43,11 +43,13 @@ latest version: they're fetched from the last commit that has them, for local us
   (`--vocabulary`: triads to 13ths and inversions by default). Labels are Harte syntax
   (`Eb:min7`); the chart and summaries use symbols (`Ebm7`).
 - **Tempo and bars:** Beat This! on the full mix. Steady or drifting tempo, meter, a pickup,
-  and every bar's start.
+  and every bar's start; sections it tracked at double tempo are thinned and stray downbeats
+  ignored, so the bars stay regular.
 - **Bass line:** Basic Pitch on the separated bass, reduced to one note at a time, each note
   placed by bar, beat and sixteenth.
-- **Key:** the major scale whose notes the music uses most, centred on what the bass plays on
-  the One, so a two-chord vamp reads as a mode (E Dorian), with "or" when two centres tie.
+- **Key:** the major scale whose notes the music, the bass and the chords use most, centred
+  on what the bass plays on the One and the chords dwell on, so a two-chord vamp reads as a
+  mode (E Dorian), with "or" when two centres are close.
 - **Speed:** a new 4-minute song took 2 min 23 s on the A6000 (shared with another job at
   the time), most of it the separation, which `separate` then reuses; every stage is cached,
   so a second run takes under a second. About 4 GB of RAM.
